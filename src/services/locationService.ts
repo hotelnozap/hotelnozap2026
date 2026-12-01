@@ -9,12 +9,15 @@ export interface UserLocation {
   uf: string;
   lat?: number;
   lng?: number;
+  source?: 'gps' | 'ip';
+  accuracy?: number;
 }
 
 const STORAGE_KEY_CITY = 'hotelnozap_user_city';
 const STORAGE_KEY_UF = 'hotelnozap_user_uf';
 const STORAGE_KEY_LAT = 'hotelnozap_user_lat';
 const STORAGE_KEY_LNG = 'hotelnozap_user_lng';
+const STORAGE_KEY_SOURCE = 'hotelnozap_user_location_source';
 const STORAGE_KEY_ASKED = 'hotelnozap_permissions_asked';
 const STORAGE_KEY_TIMESTAMP = 'hotelnozap_user_location_timestamp';
 
@@ -87,12 +90,14 @@ export const locationService = {
 
       const latStr = localStorage.getItem(STORAGE_KEY_LAT);
       const lngStr = localStorage.getItem(STORAGE_KEY_LNG);
+      const source = localStorage.getItem(STORAGE_KEY_SOURCE) as 'gps' | 'ip' | null;
 
       return {
         city: city.trim(),
         uf: (uf || '').trim().toUpperCase(),
         lat: latStr ? parseFloat(latStr) : undefined,
-        lng: lngStr ? parseFloat(lngStr) : undefined
+        lng: lngStr ? parseFloat(lngStr) : undefined,
+        source: source || undefined
       };
     } catch {
       return null;
@@ -109,6 +114,7 @@ export const locationService = {
       if (loc.uf) localStorage.setItem(STORAGE_KEY_UF, loc.uf);
       if (loc.lat !== undefined) localStorage.setItem(STORAGE_KEY_LAT, String(loc.lat));
       if (loc.lng !== undefined) localStorage.setItem(STORAGE_KEY_LNG, String(loc.lng));
+      if (loc.source) localStorage.setItem(STORAGE_KEY_SOURCE, loc.source);
       localStorage.setItem(STORAGE_KEY_TIMESTAMP, String(Date.now()));
 
       // Dispara evento para atualização reativa instantânea
@@ -165,10 +171,11 @@ export const locationService = {
 
       if (res.ok) {
         const data = await res.json();
-        const adminCity = data.localityInfo?.administrative?.find(
-          (a: any) => a.adminLevel === 8 || a.adminLevel === 7 || a.adminLevel === 6
-        )?.name;
-        const city = data.city || data.locality || adminCity || data.localityInfo?.administrative?.[2]?.name;
+        const adminList = data.localityInfo?.administrative || [];
+        const adminLevel8 = adminList.find((a: any) => a.adminLevel === 8)?.name;
+        const adminFallback = adminList.find((a: any) => a.adminLevel === 7 || a.adminLevel === 6)?.name;
+        // Prioriza município oficial (adminLevel 8 no IBGE/BR) ou data.city antes de locality/distrito
+        const city = adminLevel8 || data.city || data.locality || adminFallback;
         const subdivision = data.principalSubdivisionCode || data.principalSubdivision;
         const uf = normalizeStateToUf(subdivision || '');
 
@@ -234,7 +241,9 @@ export const locationService = {
                 city: geoResult.city,
                 uf: geoResult.uf,
                 lat: latitude,
-                lng: longitude
+                lng: longitude,
+                source: 'gps',
+                accuracy: position.coords.accuracy
               };
               locationService.saveUserLocation(fullLoc);
               resolve(fullLoc);
@@ -246,7 +255,9 @@ export const locationService = {
               city: '',
               uf: '',
               lat: latitude,
-              lng: longitude
+              lng: longitude,
+              source: 'gps',
+              accuracy: position.coords.accuracy
             };
             resolve(coordLoc);
           } catch (e) {
@@ -260,18 +271,18 @@ export const locationService = {
         },
         {
           enableHighAccuracy: true,
-          timeout: 7000,
-          maximumAge: 1000 * 60 * 15 // Cache de 15 minutos
+          timeout: 10000,
+          maximumAge: 1000 * 60 // Cache máximo de 1 minuto para evitar cidade antiga em viagem
         }
       );
     });
   },
 
   /**
-   * Detecta a cidade do usuário via endereço IP (sem precisar de permissão de GPS e com fallback instantâneo)
+   * Detecta a cidade do usuário via endereço IP (fallback quando GPS está bloqueado ou indisponível)
    */
-  async detectCityByIp(): Promise<UserLocation | null> {
-    // 1. Tenta ipwho.is (rápido, gratuito e preciso para o Brasil)
+  async detectCityByIp(saveToStorage = false): Promise<UserLocation | null> {
+    // 1. Tenta ipwho.is
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3500);
@@ -286,9 +297,12 @@ export const locationService = {
             city: data.city.trim(),
             uf: uf.trim(),
             lat: data.latitude,
-            lng: data.longitude
+            lng: data.longitude,
+            source: 'ip'
           };
-          locationService.saveUserLocation(loc);
+          if (saveToStorage) {
+            locationService.saveUserLocation(loc);
+          }
           return loc;
         }
       }
@@ -311,9 +325,12 @@ export const locationService = {
             city: data.cityName.trim(),
             uf: uf.trim(),
             lat: data.latitude,
-            lng: data.longitude
+            lng: data.longitude,
+            source: 'ip'
           };
-          locationService.saveUserLocation(loc);
+          if (saveToStorage) {
+            locationService.saveUserLocation(loc);
+          }
           return loc;
         }
       }
@@ -326,37 +343,51 @@ export const locationService = {
 
   /**
    * Reconhecimento automático completo da cidade tanto em Mobile quanto Desktop:
-   * 1. Inicia GPS nativo do aparelho com alta precisão
-   * 2. Inicia IP em paralelo para resposta instantânea (< 350ms)
-   * 3. Se GPS responder dentro da janela, prioriza GPS; se demorar ou for bloqueado, usa IP imediatamente
-   * 4. Se o usuário conceder GPS posteriormente, atualiza em background e dispara evento
+   * 1. Verifica status da permissão de GPS (se já concedida, aguarda até 8s pelo GPS real para evitar chute errado do IP da operadora)
+   * 2. Inicia IP em paralelo como fallback sem sobrescrever GPS real
+   * 3. Se GPS responder dentro da janela, prioriza GPS; se demorar ou for bloqueado, usa IP temporariamente
+   * 4. Se o GPS responder depois em background, atualiza e dispara evento para reabrir o modal caso a cidade tenha mudado
    */
   async autoDetectUserLocation(): Promise<UserLocation | null> {
     const cached = locationService.getUserLocationFromStorage();
 
-    // 1. Inicia IP em paralelo (instantâneo, sem necessidade de popup)
-    const ipPromise = locationService.detectCityByIp();
+    // Verifica se a permissão de GPS já está concedida ou negada
+    let permissionState: PermissionState | 'unknown' = 'unknown';
+    try {
+      if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+        const status = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
+        permissionState = status.state;
+      }
+    } catch {}
 
-    // 2. Se suporte a geolocalização nativa existir
-    if (typeof window !== 'undefined' && navigator.geolocation) {
+    // Inicia IP em paralelo apenas como fallback (sem gravar no storage por cima de GPS)
+    const ipPromise = locationService.detectCityByIp(false);
+
+    // Se suporte a geolocalização nativa existir e não estiver explicitamente negado
+    if (typeof window !== 'undefined' && navigator.geolocation && permissionState !== 'denied') {
       try {
         const gpsPromise = locationService.requestUserLocation();
 
-        // Aguarda até 3.5 segundos pelo GPS nativo
-        const timeoutGps = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+        // Se já tem permissão concedida, aguarda até 8s pelo satélite/rede real antes de recorrer ao IP
+        const waitMs = permissionState === 'granted' ? 8000 : 5000;
+        const timeoutGps = new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs));
         const quickGps = await Promise.race([gpsPromise, timeoutGps]);
 
         if (quickGps && quickGps.city) {
           return quickGps;
         }
 
-        // Se o GPS demorou ou o usuário não respondeu no primeiro momento, usa o IP instantâneo
+        // Se o GPS demorou ou o usuário não respondeu ainda, usa o IP temporariamente
         const ipLoc = await ipPromise;
         if (ipLoc && ipLoc.city) {
-          // Deixa o GPS rodando em segundo plano: quando o usuário clicar "Permitir", atualiza automaticamente
+          // Só salva o IP no storage se não houver localização salva anteriormente
+          if (!cached?.city) {
+            locationService.saveUserLocation(ipLoc);
+          }
+          // Mantém o GPS rodando em segundo plano: quando responder, sobrescreve o IP e notifica a UI
           gpsPromise.then((bgGps) => {
             if (bgGps && bgGps.city) {
-              console.log('[locationService] GPS refinado obtido em background:', bgGps.city);
+              console.log('[locationService] GPS real obtido em background:', bgGps.city);
               locationService.saveUserLocation(bgGps);
             }
           }).catch(() => {});
@@ -369,7 +400,12 @@ export const locationService = {
     }
 
     const ipLoc = await ipPromise;
-    if (ipLoc && ipLoc.city) return ipLoc;
+    if (ipLoc && ipLoc.city) {
+      if (!cached?.city) {
+        locationService.saveUserLocation(ipLoc);
+      }
+      return ipLoc;
+    }
 
     return cached;
   },

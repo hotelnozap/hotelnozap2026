@@ -497,25 +497,52 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
   const [userLocation, setUserLocation] = useState<UserLocation | null>(() => {
     return locationService.getUserLocationFromStorage();
   });
-  const [isDetectingLocation, setIsDetectingLocation] = useState<boolean>(false);
+  const [isDetectingLocation, setIsDetectingLocation] = useState<boolean>(true);
+  const [hasCompletedInitialDetection, setHasCompletedInitialDetection] = useState<boolean>(false);
   const autoOpenedCityRef = useRef<string | null>(null);
+  const initialExplicitCityRouteRef = useRef<boolean>((() => {
+    if (typeof window === 'undefined') return false;
+    const parts = window.location.pathname.toLowerCase().split('/').filter(Boolean);
+    return (parts[0] === 'cidades' || parts[0] === 'cidade') && Boolean(parts[1]);
+  })());
 
   // Modal Inteligente de Confirmação de Cidade (substitui o botão técnico de GPS)
   const [showLocationConfirmationModal, setShowLocationConfirmationModal] = useState<boolean>(false);
   const [pendingDetectedLocation, setPendingDetectedLocation] = useState<UserLocation | null>(null);
 
-  // Escuta evento customizado de atualização de localização (ex: quando GPS conclui)
+  const maybePromptCityConfirmation = React.useCallback((loc: UserLocation | null) => {
+    if (!loc?.city) return;
+    if (initialExplicitCityRouteRef.current) return;
+    if (locationService.hasManualCityOverride()) return;
+
+    const detectedSlug = normalizeCitySlug(loc.city);
+    const seenPrompt = sessionStorage.getItem('hotelnozap_location_prompt_seen') || '';
+    const confirmedCity = localStorage.getItem('hotelnozap_location_confirmed_city') || '';
+    const seenSlug = normalizeCitySlug(seenPrompt);
+    const confirmedSlug = normalizeCitySlug(confirmedCity);
+
+    // Se a cidade detectada já é a mesma confirmada, não precisa perguntar
+    if (confirmedSlug && detectedSlug === confirmedSlug) return;
+
+    // Se já perguntamos sobre esta exata cidade nesta sessão, não repete
+    if (seenSlug && detectedSlug === seenSlug) return;
+
+    setPendingDetectedLocation(loc);
+    setShowLocationConfirmationModal(true);
+  }, []);
+
+  // Escuta evento customizado de atualização de localização (ex: quando GPS real conclui em background)
   useEffect(() => {
     const handleLocationUpdate = (e: any) => {
-      if (e.detail) {
-        setUserLocation(e.detail);
-      } else {
-        setUserLocation(locationService.getUserLocationFromStorage());
+      const nextLoc: UserLocation | null = e.detail || locationService.getUserLocationFromStorage();
+      setUserLocation(nextLoc);
+      if (nextLoc?.source === 'gps' && nextLoc.city) {
+        maybePromptCityConfirmation(nextLoc);
       }
     };
     window.addEventListener('hotelnozap_location_updated', handleLocationUpdate);
     return () => window.removeEventListener('hotelnozap_location_updated', handleLocationUpdate);
-  }, []);
+  }, [maybePromptCityConfirmation]);
 
   // Efeito 1: Dispara a auto-detecção em background no mount do componente
   useEffect(() => {
@@ -526,32 +553,26 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
         const detected = await locationService.autoDetectUserLocation();
         if (isMounted && detected?.city) {
           setUserLocation(detected);
-
-          // Verifica se o usuário já viu o modal nesta sessão ou se já confirmou previamente
-          const parts = window.location.pathname.toLowerCase().split('/').filter(Boolean);
-          const isExplicitCityRoute = (parts[0] === 'cidades' || parts[0] === 'cidade') && Boolean(parts[1]);
-          const hasManualOverride = locationService.hasManualCityOverride();
-          const seenPrompt = sessionStorage.getItem('hotelnozap_location_prompt_seen');
-          const confirmedCity = localStorage.getItem('hotelnozap_location_confirmed_city');
-
-          if (!isExplicitCityRoute && !hasManualOverride && seenPrompt !== detected.city && confirmedCity !== detected.city) {
-            setPendingDetectedLocation(detected);
-            setShowLocationConfirmationModal(true);
-          }
+          maybePromptCityConfirmation(detected);
         }
       } catch (err) {
         console.warn('[CatalogoHoteis] Falha na detecção de GPS/IP:', err);
       } finally {
-        if (isMounted) setIsDetectingLocation(false);
+        if (isMounted) {
+          setIsDetectingLocation(false);
+          setHasCompletedInitialDetection(true);
+        }
       }
     };
 
     runDetection();
     return () => { isMounted = false; };
-  }, []);
+  }, [maybePromptCityConfirmation]);
 
   // Efeito 2: Abre o app automaticamente na cidade onde o usuário se encontra (Mobile & Desktop)
+  // Aguarda a detecção inicial concluir para não redirecionar para uma cidade antiga de viagem anterior
   useEffect(() => {
+    if (!hasCompletedInitialDetection) return;
     if (!hoteisList || hoteisList.length === 0) return;
 
     const parts = window.location.pathname.toLowerCase().split('/').filter(Boolean);
@@ -565,20 +586,21 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
     if (!currentCity) return;
 
     // Se o usuário já confirmou esta cidade anteriormente, abre direto
-    const confirmedCity = localStorage.getItem('hotelnozap_location_confirmed_city');
-    if (confirmedCity !== currentCity) return;
+    const confirmedCity = localStorage.getItem('hotelnozap_location_confirmed_city') || '';
+    if (!confirmedCity || normalizeCitySlug(confirmedCity) !== normalizeCitySlug(currentCity)) return;
 
     // Se já abrimos esta cidade automaticamente nesta sessão, não repete
-    if (autoOpenedCityRef.current === currentCity) return;
+    const currentSlug = normalizeCitySlug(currentCity);
+    if (autoOpenedCityRef.current === currentSlug) return;
 
     const matched = findCityBySlug(currentCity, hoteisList);
     if (matched) {
-      autoOpenedCityRef.current = currentCity;
+      autoOpenedCityRef.current = currentSlug;
       setFocusedCity(matched);
       const cleanSlug = normalizeCitySlug(matched);
       window.history.replaceState({}, '', `/cidades/${cleanSlug}`);
     }
-  }, [userLocation, hoteisList]);
+  }, [hasCompletedInitialDetection, userLocation, hoteisList]);
 
   // Verifica se a cidade do usuário possui acomodações cadastradas
   const userCityHasHotels = useMemo(() => {
@@ -1302,19 +1324,23 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
     }
   };
 
-  // Recalibra localização via sensor GPS ou IP do dispositivo
+  // Recalibra localização via sensor GPS do dispositivo (com fallback de IP)
   const handleRefreshGps = async () => {
     setIsDetectingLocation(true);
     locationService.clearManualCityOverride();
     try {
-      const loc = await locationService.autoDetectUserLocation();
+      sessionStorage.removeItem('hotelnozap_location_prompt_seen');
+      const gpsLoc = await locationService.requestUserLocation();
+      const loc = (gpsLoc && gpsLoc.city) ? gpsLoc : await locationService.autoDetectUserLocation();
       if (loc?.city) {
         setUserLocation(loc);
         const match = findCityBySlug(loc.city, hoteisList);
         if (match) {
+          localStorage.setItem('hotelnozap_location_confirmed_city', match);
           handleOpenCityRoute(normalizeCitySlug(match), match);
         } else {
-          setFocusedCity(null);
+          setPendingDetectedLocation(loc);
+          setShowLocationConfirmationModal(true);
         }
       }
     } catch (err) {
