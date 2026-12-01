@@ -539,7 +539,7 @@ O cadastro foi cancelado para evitar duplicidade na base de dados.`;
     nome: nome,
     razao_social: nome,
     categoria: 'Hotel & Pousada',
-    cnpj: '00.000.000/0001-00',
+    cnpj: null,
     cidade: cidade,
     uf: uf,
     bairro: 'Centro',
@@ -562,6 +562,15 @@ O cadastro foi cancelado para evitar duplicidade na base de dados.`;
     .select('*')
     .single();
 
+  // Fallback caso cnpj seja NOT NULL no banco (gera identificador único isento para não violar hoteis_cnpj_key)
+  if (insertErr && (insertErr.message?.includes('cnpj') || insertErr.code === '23502' || insertErr.code === '23505')) {
+    const ts = String(Date.now());
+    hotelPayload.cnpj = `ISENTO-${ts.slice(-8)}-${Math.floor(10 + Math.random() * 89)}`;
+    const retryCnpj = await supabaseAdmin.from('hoteis').insert([hotelPayload]).select('*').single();
+    novoHotel = retryCnpj.data;
+    insertErr = retryCnpj.error;
+  }
+
   // Fallback seguro caso alguma coluna recente não exista no banco do Supabase
   if (insertErr && (insertErr.code === '42703' || insertErr.message?.includes('link') || insertErr.message?.includes('whatsapp'))) {
     delete hotelPayload.link;
@@ -573,9 +582,10 @@ O cadastro foi cancelado para evitar duplicidade na base de dados.`;
 
   if (insertErr) {
     console.error('[Agente Fachada] Erro ao gravar hotel no Supabase:', insertErr);
-    return res.status(500).json({
+    return res.status(200).json({
       success: false,
-      error: `Erro ao gravar hotel: ${insertErr.message || insertErr}`
+      error: `Erro ao gravar hotel: ${insertErr.message || insertErr}`,
+      mensagem_whatsapp: `❌ *Não foi possível concluir o cadastro de "${nome}".*\n\nDetalhe técnico: ${insertErr.message || insertErr}`
     });
   }
 
