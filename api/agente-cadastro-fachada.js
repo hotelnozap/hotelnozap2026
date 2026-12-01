@@ -95,6 +95,17 @@ export default async function handler(req, res) {
 
   const cleanRemetente = cleanPhoneDigits(telefone_remetente || '5500000000000');
 
+  // Regra estrita de segurança: somente o número autorizado do Everaldo (65996055823) pode cadastrar hotéis por foto de fachada
+  const NUMEROS_AUTORIZADOS = ['5565996055823', '556596055823'];
+  if (!NUMEROS_AUTORIZADOS.includes(cleanRemetente)) {
+    return res.status(403).json({
+      success: false,
+      nao_autorizado: true,
+      sem_sessao: true,
+      error: 'Acesso negado: apenas o número autorizado pode cadastrar hotéis via foto de fachada.'
+    });
+  }
+
   // Supabase Service Role
   const supabaseAdmin = getSupabaseAdmin();
 
