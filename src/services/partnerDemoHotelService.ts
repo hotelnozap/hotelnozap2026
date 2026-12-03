@@ -296,9 +296,12 @@ export async function cadastrar10QuartosPadrao(hotelId: string): Promise<boolean
 
 export const partnerDemoHotelService = {
   /**
-   * Busca o hotel de demonstração vinculado ao parceiro no Supabase
+   * Busca o hotel (demo ou próprio) vinculado ao parceiro no Supabase (por ID, e-mail ou nome do gestor)
    */
-  async buscarHotelDemo(partnerId?: string, partnerEmail?: string): Promise<Hotel | null> {
+  async buscarHotelDemo(partnerId?: string, partnerEmail?: string, partnerName?: string): Promise<Hotel | null> {
+    const cleanEmail = (partnerEmail || '').toLowerCase().trim();
+    const cleanName = (partnerName || '').trim();
+
     // 1. Tentar ler do cache local primeiro para resposta instantânea
     try {
       if (partnerId) {
@@ -308,8 +311,8 @@ export const partnerDemoHotelService = {
           if (parsed && parsed.id) return parsed;
         }
       }
-      if (partnerEmail) {
-        const cachedEmail = localStorage.getItem(`${LOCAL_STORAGE_DEMO_PREFIX}${partnerEmail.toLowerCase().trim()}`);
+      if (cleanEmail) {
+        const cachedEmail = localStorage.getItem(`${LOCAL_STORAGE_DEMO_PREFIX}${cleanEmail}`);
         if (cachedEmail) {
           const parsed = JSON.parse(cachedEmail);
           if (parsed && parsed.id) return parsed;
@@ -322,28 +325,57 @@ export const partnerDemoHotelService = {
       }
     } catch {}
 
-    if (!partnerId && !partnerEmail) return null;
+    if (!partnerId && !cleanEmail && !cleanName) return null;
 
     try {
-      // 2. Buscar no Supabase por tag em observações ou email de login
-      let query = supabase.from('hoteis').select('*');
-
-      if (partnerId && partnerEmail) {
-        query = query.or(`observacoes.ilike.%[DEMO_PARCEIRO_${partnerId}]%,email_login.ilike.${partnerEmail}`);
-      } else if (partnerId) {
-        query = query.ilike('observacoes', `%[DEMO_PARCEIRO_${partnerId}]%`);
-      } else if (partnerEmail) {
-        query = query.ilike('email_login', partnerEmail);
+      // 2. Buscar no Supabase por tag em observações, email_login, email_gerente, parceiro_referencia ou nome_gerente
+      const orFilters: string[] = [];
+      if (partnerId) {
+        orFilters.push(`observacoes.ilike.%[DEMO_PARCEIRO_${partnerId}]%`);
+        orFilters.push(`parceiro_referencia.eq.${partnerId}`);
+      }
+      if (cleanEmail) {
+        orFilters.push(`email_login.ilike.${cleanEmail}`);
+        orFilters.push(`email_gerente.ilike.${cleanEmail}`);
+      }
+      if (cleanName && cleanName.length >= 4) {
+        orFilters.push(`nome_gerente.ilike.%${cleanName}%`);
       }
 
-      const { data, error } = await query.order('criado_em', { ascending: false }).limit(10);
+      let { data, error } = await supabase
+        .from('hoteis')
+        .select('*')
+        .or(orFilters.join(','))
+        .order('criado_em', { ascending: false })
+        .limit(15);
+
+      // Fallback caso coluna parceiro_referencia ou email_gerente não exista no schema
+      if (error && (error.code === '42703' || error.message?.includes('parceiro_referencia') || error.message?.includes('email_gerente'))) {
+        const fallbackFilters: string[] = [];
+        if (partnerId) fallbackFilters.push(`observacoes.ilike.%[DEMO_PARCEIRO_${partnerId}]%`);
+        if (cleanEmail) fallbackFilters.push(`email_login.ilike.${cleanEmail}`);
+        if (cleanName && cleanName.length >= 4) fallbackFilters.push(`nome_gerente.ilike.%${cleanName}%`);
+
+        if (fallbackFilters.length > 0) {
+          const retry = await supabase
+            .from('hoteis')
+            .select('*')
+            .or(fallbackFilters.join(','))
+            .order('criado_em', { ascending: false })
+            .limit(15);
+          data = retry.data;
+          error = retry.error;
+        }
+      }
 
       if (!error && Array.isArray(data) && data.length > 0) {
-        // Encontrar o hotel demo do parceiro
-        const demoFound = data.find((h: any) => 
-          (h.observacoes && h.observacoes.includes(`[DEMO_PARCEIRO_${partnerId}]`)) ||
-          (h.observacoes && h.observacoes.includes('[DEMO]')) ||
-          (h.email_login && partnerEmail && h.email_login.toLowerCase() === partnerEmail.toLowerCase())
+        const demoFound = data.find((h: any) =>
+          (partnerId && h.observacoes && h.observacoes.includes(`[DEMO_PARCEIRO_${partnerId}]`)) ||
+          (partnerId && h.parceiro_referencia && String(h.parceiro_referencia) === String(partnerId)) ||
+          (cleanEmail && h.email_login && h.email_login.toLowerCase().trim() === cleanEmail) ||
+          (cleanEmail && h.email_gerente && h.email_gerente.toLowerCase().trim() === cleanEmail) ||
+          (cleanName.length >= 4 && h.nome_gerente && h.nome_gerente.toLowerCase().trim() === cleanName.toLowerCase()) ||
+          (h.observacoes && h.observacoes.includes('[DEMO]'))
         );
 
         if (demoFound) {

@@ -38,7 +38,7 @@ import {
 import { generateMockHotelData, findPlanoTesteName } from '../utils/mockHotelData';
 import { CIDADES_MATO_GROSSO_142, generateUniqueCnpj } from './ModalImportarGoogleMaps';
 import { evolutionApiService, generateHotelInstanceName } from '../services/evolutionApiService';
-import { QUARTOS_PADRAO_10_EXEMPLO, cadastrar10QuartosPadrao } from '../services/partnerDemoHotelService';
+import { QUARTOS_PADRAO_10_EXEMPLO, cadastrar10QuartosPadrao, partnerDemoHotelService } from '../services/partnerDemoHotelService';
 import { useHotelSecurityCheck, SecurityFieldBadge } from '../hooks/useHotelSecurityCheck';
 
 
@@ -1058,6 +1058,19 @@ export const FormHotel: React.FC<FormHotelProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hotelToEdit && isParceiroUser()) {
+      try {
+        const storedEmail = (localStorage.getItem('hotelnozap_user_email') || '').trim().toLowerCase();
+        const storedId = localStorage.getItem('hotelnozap_user_id') || '';
+        const storedName = (localStorage.getItem('hotelnozap_user_name') || '').trim();
+        const existingPartnerHotel = await partnerDemoHotelService.buscarHotelDemo(storedId, storedEmail, storedName);
+        if (existingPartnerHotel && existingPartnerHotel.id) {
+          showToast(`Você já possui o hotel "${existingPartnerHotel.name}" cadastrado em seu nome. Cada parceiro pode ter apenas 1 hotel.`);
+          return;
+        }
+      } catch {}
+    }
+
     if (!nomeFantasia.trim()) {
       showToast('Por favor, informe o Nome do Estabelecimento.');
       return;

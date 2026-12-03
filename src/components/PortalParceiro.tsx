@@ -296,8 +296,13 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
         }));
       }
 
-      // 4. Buscar hotel de demonstração do parceiro
-      const demo = await partnerDemoHotelService.buscarHotelDemo(parc?.id, parc?.email || storedEmail);
+      // 4. Buscar hotel de demonstração / próprio vinculado ao parceiro
+      const storedName = localStorage.getItem('hotelnozap_user_name') || '';
+      const demo = await partnerDemoHotelService.buscarHotelDemo(
+        parc?.id,
+        parc?.email || storedEmail,
+        parc?.nome || storedName
+      );
       if (demo) {
         setPartnerDemoHotel(demo);
       } else {
@@ -796,28 +801,48 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
       {/* ========================================================================= */}
       {/* 2. TOPBAR MOBILE                                                          */}
       {/* ========================================================================= */}
-      <header className="lg:hidden bg-[#002600] text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMobileMenuOpen(true)}
-            className="p-1.5 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
-            aria-label="Abrir menu"
-          >
-            <Menu className="w-6 h-6" />
-          </button>
-          <div className="flex items-center gap-2" onClick={() => setActiveTab('dashboard')}>
-            <ZapHotelLogo size={28} bubbleColor="#10B981" iconColor="#002600" />
-            <div>
-              <span className="text-sm font-black text-white">HOTEL NO ZAP</span>
-              <span className="text-[8px] uppercase tracking-wider text-[#10B981] font-extrabold block -mt-1">
-                PORTAL DO PARCEIRO
-              </span>
+      <header className="lg:hidden bg-[#002600] text-white px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 flex flex-col gap-2.5 sticky top-0 z-40 shadow-sm">
+        {/* Linha 1: Menu + Logo/Nome + Notificações + Usuário */}
+        <div className="flex items-center justify-between gap-2 w-full">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="p-1.5 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 shrink-0"
+              aria-label="Abrir menu"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+            <div className="flex items-center gap-2 min-w-0 cursor-pointer" onClick={() => setActiveTab('dashboard')}>
+              <ZapHotelLogo size={28} bubbleColor="#10B981" iconColor="#002600" className="shrink-0" />
+              <div className="leading-tight min-w-0">
+                <span className="text-sm font-black text-white whitespace-nowrap block">HOTEL NO ZAP</span>
+                <span className="text-[9px] uppercase tracking-wider text-[#10B981] font-extrabold block whitespace-nowrap">
+                  PORTAL DO PARCEIRO
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button 
+              className="p-1.5 text-slate-300 hover:text-white relative cursor-pointer"
+              title="Notificações"
+            >
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full" />
+            </button>
+            <div 
+              onClick={() => setActiveTab('configuracoes')}
+              className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center text-xs font-black cursor-pointer"
+              title="Configurações da Conta"
+            >
+              {partnerProfile.nome.charAt(0)}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Botão Cadastrar ou Acessar Hotel Demo Mobile */}
+        {/* Linha 2: Botões Cadastrar Meu Hotel / Meu Hotel Demo + Alternar Telas */}
+        <div className="flex items-center gap-2 w-full">
           {!partnerDemoHotel ? (
             <button
               type="button"
@@ -828,51 +853,36 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
                   setModalCriarDemo(true);
                 }
               }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] shadow-xs cursor-pointer active:scale-95 transition-transform"
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-xs cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
               title="Cadastrar Hotel de Demonstração para Clientes"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Cadastrar Hotel</span>
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Cadastrar Meu Hotel</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={handleEntrarNoHotelDemo}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] shadow-xs cursor-pointer active:scale-95 transition-transform"
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow-xs cursor-pointer active:scale-95 transition-transform whitespace-nowrap"
               title={`Acessar Hotel Demo: ${partnerDemoHotel.name}`}
             >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Meu Hotel Demo</span>
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>Entrar no Meu Hotel Demo</span>
             </button>
           )}
 
-          {/* Botão Alternar Telas Mobile */}
           <button
             type="button"
             onClick={() => {
               if (onAlternarAmbiente) onAlternarAmbiente();
               else window.dispatchEvent(new CustomEvent('abrir_modal_ambientes'));
             }}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400 text-slate-950 font-black text-[11px] shadow-xs cursor-pointer active:scale-95 transition-transform"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow-xs cursor-pointer active:scale-95 transition-transform whitespace-nowrap shrink-0"
             title="Alternar entre Telas e Ambientes"
           >
-            <span className="material-symbols-outlined text-[15px]">sync_alt</span>
-            <span>Telas</span>
+            <span className="material-symbols-outlined text-[16px]">sync_alt</span>
+            <span>Alternar Telas</span>
           </button>
-
-          <button 
-            className="p-1.5 text-slate-300 hover:text-white relative"
-            title="Notificações"
-          >
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full" />
-          </button>
-          <div 
-            onClick={() => setActiveTab('configuracoes')}
-            className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center text-xs font-black cursor-pointer"
-          >
-            {partnerProfile.nome.charAt(0)}
-          </div>
         </div>
       </header>
 

@@ -749,7 +749,7 @@ export const App: React.FC = () => {
         const storedEmail = (localStorage.getItem('hotelnozap_user_email') || '').trim().toLowerCase();
         const storedId = localStorage.getItem('hotelnozap_user_id') || '';
         if (roleLower.includes('parceiro') || roleLower.includes('franqueado')) {
-          const demo = await partnerDemoHotelService.buscarHotelDemo(storedId, storedEmail);
+          const demo = await partnerDemoHotelService.buscarHotelDemo(storedId, storedEmail, (localStorage.getItem('hotelnozap_user_name') || '').trim());
           if (!cancel && demo && demo.id) {
             setPartnerDemoInfo({ id: demo.id, name: demo.name, full: demo });
             localStorage.setItem('hotelnozap_partner_demo_active', JSON.stringify(demo));
@@ -2383,7 +2383,7 @@ export const App: React.FC = () => {
           userEmail={localStorage.getItem('hotelnozap_user_email') || ''}
           onNavigateToHotel={handleNavigateToHotelFromAreaHospede}
           onNavigateToSystem={() => {
-            if (isParceiroUser) {
+            if (isParceiroUser || userCadastros.temParceiro) {
               setActiveTab('portal-parceiro');
               return;
             }
@@ -2696,7 +2696,7 @@ export const App: React.FC = () => {
 
   // ── FIREWALL DE SEGURANÇA MÁXIMA: BLOQUEIO DE ACESSO INDEVIDO AO DASHBOARD DO HOTEL OU MASTER ADMIN ──
   if (!isHotelUser && !isMasterAdmin) {
-    if (isParceiroUser) {
+    if (isParceiroUser || userCadastros.temParceiro) {
       const temDemo = isDemoHotelAtivo || Boolean(partnerDemoInfo?.id) || (() => {
         try {
           const cached = localStorage.getItem('hotelnozap_partner_demo_active');
@@ -4964,17 +4964,17 @@ export const App: React.FC = () => {
               key={hotelToEdit ? hotelToEdit.id : 'novo-hotel'}
               hotelToEdit={hotelToEdit}
               preselectedPartner={preselectedPartner}
-              isAdmin={isMasterAdmin || isParceiroUser}
+              isAdmin={isMasterAdmin || isParceiroUser || userCadastros.temParceiro}
               userRole={currentUserRole}
               onBack={() => {
                 setPreselectedPartner(null);
                 setHotelToEdit(null);
-                setActiveTab(isParceiroUser ? 'portal-parceiro' : 'cadastro-hoteis');
+                setActiveTab((isParceiroUser || userCadastros.temParceiro) && !isMasterAdmin ? 'portal-parceiro' : 'cadastro-hoteis');
               }}
               onSaveSuccess={() => {
                 setPreselectedPartner(null);
                 setHotelToEdit(null);
-                setActiveTab(isParceiroUser ? 'portal-parceiro' : 'cadastro-hoteis');
+                setActiveTab((isParceiroUser || userCadastros.temParceiro) && !isMasterAdmin ? 'portal-parceiro' : 'cadastro-hoteis');
               }}
             />
           )}
