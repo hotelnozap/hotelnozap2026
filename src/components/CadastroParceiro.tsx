@@ -227,12 +227,18 @@ export const CadastroParceiro: React.FC<CadastroParceiroProps> = ({
     const isHotelNoZapOfficial = isParceiroHotelNoZap;
     const finalRateNum = isHotelNoZapOfficial ? 0 : rateNum;
 
+    const finalAccessEmail = (accessEmail.trim() || email.trim()).toLowerCase();
+    if (!finalAccessEmail) {
+      showToast('Por favor, informe o E-mail de Acesso do parceiro.');
+      return;
+    }
+
     const payloadPartner: Partial<Partner> = {
       name,
       category: finalCategory,
       document,
       phone,
-      email,
+      email: finalAccessEmail,
       coupon,
       commission: isHotelNoZapOfficial ? '0% Recorrente' : `${finalRateNum}% Recorrente`,
       taxa_comissao: isHotelNoZapOfficial ? 0 : finalRateNum,
@@ -245,9 +251,17 @@ export const CadastroParceiro: React.FC<CadastroParceiroProps> = ({
     };
 
     if (partnerToEdit) {
-      await parceirosService.updateParceiro(partnerToEdit.id, payloadPartner, password ? { password } : undefined);
+      const updateRes = await parceirosService.updateParceiro(
+        partnerToEdit.id,
+        payloadPartner,
+        password.trim() ? { password: password.trim() } : undefined
+      );
+      if (!updateRes.success) {
+        showToast(updateRes.error || 'Erro ao atualizar parceiro. Verifique os dados e tente novamente.');
+        return;
+      }
     } else {
-      const parceiroRes = await parceirosService.createParceiro(payloadPartner, { password });
+      const parceiroRes = await parceirosService.createParceiro(payloadPartner, { password: password.trim() });
       if (!parceiroRes.success) {
         showToast(parceiroRes.error || 'Erro ao cadastrar parceiro. Verifique os dados e tente novamente.');
         return;

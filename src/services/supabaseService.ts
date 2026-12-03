@@ -2259,7 +2259,7 @@ export const parceirosService = {
           location: p.cidade_uf || p.location || 'Brasil',
           initials: (p.nome || p.name || 'PA').substring(0, 2).toUpperCase(),
           avatarColor: p.avatar_color || p.avatarColor || 'emerald',
-          email: p.email || p.email_contato || 'contato@parceiro.com',
+          email: p.email || p.email_contato || '',
           phone: p.whatsapp || p.phone || '',
           document: p.documento || p.document || '',
           coupon: p.cupom || p.coupon || '',
@@ -2514,7 +2514,7 @@ export const parceirosService = {
     id: string,
     parceiro: Partial<Partner>,
     extras?: { password?: string }
-  ): Promise<boolean> {
+  ): Promise<{ success: boolean; error?: string | null }> {
     try {
       // 0. Busca parceiro atual para pegar auth_user_id / usuario_id (vínculos)
       const { data: parceiroAtual, error: errBusca } = await supabase
@@ -2527,19 +2527,48 @@ export const parceirosService = {
       }
       const authUserId = parceiroAtual?.auth_user_id || null;
       const usuarioId = parceiroAtual?.usuario_id || null;
-      const emailAtual = parceiroAtual?.email || parceiro.email || '';
+      const emailAtual = (parceiroAtual?.email || '').trim().toLowerCase();
       const cleanEmail = (parceiro.email || emailAtual).trim().toLowerCase();
 
-      // 1. Atualiza AUTH (se senha foi passada, e temos auth_user_id)
-      if (authUserId && extras?.password) {
-        try {
-          const { data: sessaoAnterior } = await supabase.auth.getSession();
-          const adminAccessToken = sessaoAnterior?.session?.access_token;
-          // Atualização de senha via REST /auth/admin é só com service_role. Sem service_role,
-          // fazemos o melhor esforço: atualiza o user_metadata pelo usuário logado se possível.
-          console.info('ℹ️ updateParceiro: senha informada, mas atualização via Admin API requer service_role key. Campos de usuário serão atualizados apenas na tabela usuarios/parceiros.');
-        } catch (pwErr: any) {
-          console.warn('updateParceiro: não atualizou auth (esperado sem service_role):', pwErr?.message);
+      // 1. Atualiza AUTH (e-mail de acesso e/ou senha) via API administrativa com service_role
+      const emailMudou = Boolean(cleanEmail && cleanEmail !== emailAtual);
+      const senhaInformada = Boolean(extras?.password && extras.password.trim().length > 0);
+      if (emailMudou || senhaInformada) {
+        const { data: sessaoAnterior } = await supabase.auth.getSession();
+        const adminAccessToken = sessaoAnterior?.session?.access_token;
+
+        if (!adminAccessToken) {
+          return {
+            success: false,
+            error: 'Sua sessão expirou. Faça login novamente como administrador para alterar e-mail ou senha.'
+          };
+        }
+
+        const authResp = await fetch('/api/admin-update-parceiro-auth', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminAccessToken}`
+          },
+          body: JSON.stringify({
+            parceiro_id: id,
+            auth_user_id: authUserId,
+            usuario_id: usuarioId,
+            current_email: emailAtual,
+            new_email: cleanEmail,
+            new_password: extras?.password || undefined,
+            name: parceiro.name,
+            phone: parceiro.phone,
+            status: parceiro.status
+          })
+        });
+
+        const authJson = await authResp.json().catch(() => ({}));
+        if (!authResp.ok || !authJson.success) {
+          return {
+            success: false,
+            error: authJson?.error || 'Não foi possível atualizar os dados de acesso (e-mail/senha) do parceiro.'
+          };
         }
       }
 
@@ -2611,10 +2640,13 @@ export const parceirosService = {
       if (!error && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('hotel_parceiro_modificado', { detail: { id, ...payload } }));
       }
-      return !error;
-    } catch (err) {
+      return {
+        success: !error,
+        error: error ? `Erro ao atualizar parceiro no banco: ${error.message}` : null
+      };
+    } catch (err: any) {
       console.error('Erro ao atualizar parceiro no Supabase:', err);
-      return false;
+      return { success: false, error: err?.message || 'Erro inesperado ao atualizar parceiro.' };
     }
   },
 
