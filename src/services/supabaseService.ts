@@ -2544,13 +2544,14 @@ export const parceirosService = {
           };
         }
 
-        const authResp = await fetch('/api/admin-update-parceiro-auth', {
+        const authResp = await fetch('/api/ativar-parceiro', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${adminAccessToken}`
           },
           body: JSON.stringify({
+            action: 'update_auth',
             parceiro_id: id,
             auth_user_id: authUserId,
             usuario_id: usuarioId,

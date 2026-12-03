@@ -44,6 +44,166 @@ export default async function handler(req, res) {
 
   const supabaseAdmin = getSupabaseAdmin();
 
+  // ── AÇÃO ADMINISTRATIVA: ATUALIZAR / CRIAR ACESSO AUTH + USUÁRIOS DO PARCEIRO ──
+  if (body?.action === 'update_auth') {
+    const isAdmin = await verifyIsAdmin(req, supabaseAdmin);
+    if (!isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: 'Permissão restrita a administradores autenticados.'
+      });
+    }
+
+    try {
+      const {
+        parceiro_id,
+        auth_user_id,
+        usuario_id,
+        current_email,
+        new_email,
+        new_password,
+        name,
+        phone,
+        status
+      } = body;
+
+      const cleanNewEmail = new_email ? String(new_email).trim().toLowerCase() : '';
+      const cleanCurrentEmail = current_email ? String(current_email).trim().toLowerCase() : '';
+      const cleanPassword = new_password ? String(new_password) : '';
+
+      if (cleanPassword && cleanPassword.length < 6) {
+        return res.status(400).json({ success: false, error: 'A nova senha deve ter no mínimo 6 caracteres.' });
+      }
+
+      let resolvedAuthId = auth_user_id || null;
+
+      if (!resolvedAuthId && usuario_id) {
+        const { data: uRow } = await supabaseAdmin
+          .from('usuarios')
+          .select('auth_user_id')
+          .eq('id', usuario_id)
+          .maybeSingle();
+        if (uRow?.auth_user_id) resolvedAuthId = uRow.auth_user_id;
+      }
+
+      if (!resolvedAuthId && (cleanCurrentEmail || cleanNewEmail)) {
+        const { data: listData } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        const users = listData?.users || [];
+        const found = users.find(
+          (u) =>
+            (cleanCurrentEmail && u.email?.toLowerCase() === cleanCurrentEmail) ||
+            (cleanNewEmail && u.email?.toLowerCase() === cleanNewEmail)
+        );
+        if (found) resolvedAuthId = found.id;
+      }
+
+      if (resolvedAuthId) {
+        const updateAuthPayload = {};
+        if (cleanNewEmail && cleanNewEmail !== cleanCurrentEmail) {
+          updateAuthPayload.email = cleanNewEmail;
+          updateAuthPayload.email_confirm = true;
+        }
+        if (cleanPassword) {
+          updateAuthPayload.password = cleanPassword;
+        }
+        if (name) {
+          updateAuthPayload.user_metadata = { nome: name, perfil: 'Parceiro' };
+        }
+
+        if (Object.keys(updateAuthPayload).length > 0) {
+          const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(
+            resolvedAuthId,
+            updateAuthPayload
+          );
+          if (updErr) {
+            return res.status(400).json({
+              success: false,
+              error: `Erro ao atualizar acesso no Auth: ${updErr.message}`
+            });
+          }
+        }
+      } else if (cleanNewEmail && cleanPassword) {
+        const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+          email: cleanNewEmail,
+          password: cleanPassword,
+          email_confirm: true,
+          user_metadata: { nome: name || 'Parceiro', perfil: 'Parceiro' }
+        });
+        if (createErr) {
+          return res.status(400).json({
+            success: false,
+            error: `Erro ao criar acesso no Auth: ${createErr.message}`
+          });
+        }
+        resolvedAuthId = created?.user?.id || null;
+      } else if (cleanNewEmail) {
+        return res.status(400).json({
+          success: false,
+          error: 'Este parceiro ainda não possui conta de acesso. Informe uma senha (mín. 6 caracteres) para criar o login.'
+        });
+      }
+
+      // Garante registro atualizado (ou criado) na tabela usuarios
+      let resolvedUsuarioId = usuario_id || null;
+      if (!resolvedUsuarioId && (resolvedAuthId || cleanCurrentEmail || cleanNewEmail)) {
+        const filters = [];
+        if (resolvedAuthId) filters.push(`auth_user_id.eq.${resolvedAuthId}`);
+        if (cleanCurrentEmail) filters.push(`email.eq.${cleanCurrentEmail}`);
+        if (cleanNewEmail && cleanNewEmail !== cleanCurrentEmail) filters.push(`email.eq.${cleanNewEmail}`);
+
+        const { data: uFound } = await supabaseAdmin
+          .from('usuarios')
+          .select('id')
+          .or(filters.join(','))
+          .limit(1)
+          .maybeSingle();
+        resolvedUsuarioId = uFound?.id || null;
+      }
+
+      const initials = (name || 'PA').trim().split(' ').map((p) => p[0]).join('').substring(0, 2).toUpperCase();
+      const userPayload = {
+        nome: name || 'Parceiro',
+        email: cleanNewEmail || cleanCurrentEmail,
+        telefone: phone ? String(phone).replace(/\D/g, '') : '',
+        cargo: 'Parceiro Comercial',
+        perfil: 'Parceiro',
+        status: status || 'ativo',
+        iniciais: initials || 'PA'
+      };
+      if (resolvedAuthId) userPayload.auth_user_id = resolvedAuthId;
+
+      if (resolvedUsuarioId) {
+        await supabaseAdmin.from('usuarios').update(userPayload).eq('id', resolvedUsuarioId);
+      } else if (userPayload.email) {
+        const { data: insertedUser } = await supabaseAdmin
+          .from('usuarios')
+          .insert([userPayload])
+          .select('id')
+          .maybeSingle();
+        resolvedUsuarioId = insertedUser?.id || null;
+      }
+
+      if (parceiro_id && (resolvedAuthId || resolvedUsuarioId)) {
+        const linkUpdate = {};
+        if (resolvedAuthId) linkUpdate.auth_user_id = resolvedAuthId;
+        if (resolvedUsuarioId) linkUpdate.usuario_id = resolvedUsuarioId;
+        await supabaseAdmin.from('parceiros').update(linkUpdate).eq('id', parceiro_id);
+      }
+
+      return res.status(200).json({
+        success: true,
+        auth_user_id: resolvedAuthId,
+        usuario_id: resolvedUsuarioId
+      });
+    } catch (err) {
+      console.error('[ativar-parceiro update_auth] Erro inesperado:', err);
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Erro interno ao atualizar acesso do parceiro.'
+      });
+    }
+  }
+
   const {
     nome,
     email,
