@@ -452,7 +452,7 @@ export const App: React.FC = () => {
         const savedRole = localStorage.getItem('hotelnozap_user_role') || '';
         const roleLower = savedRole.toLowerCase();
         if (roleLower.includes('parceiro') || roleLower.includes('franqueado')) {
-          setActiveTab('portal-parceiro');
+          setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
         } else if (roleLower.includes('hospede') || roleLower.includes('hóspede')) {
           window.history.replaceState({}, '', '/minhaconta');
           setActiveTab('minhaconta');
@@ -485,7 +485,7 @@ export const App: React.FC = () => {
               if (savedTab === 'dashboard' && isCurDemo) {
                 setActiveTab('dashboard');
               } else {
-                setActiveTab('portal-parceiro');
+                setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
               }
             } else if (roleLower.includes('camareira') || roleLower.includes('governanca')) {
               setActiveTab('camareira');
@@ -828,7 +828,7 @@ export const App: React.FC = () => {
         break;
       case 'parceiro':
         if (isParceiroCurrent || isMasterAdminCurrent || userCadastros.temParceiro) {
-          setActiveTab('portal-parceiro');
+          setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
         } else {
           alert('Acesso restrito ao Portal do Parceiro.');
         }
@@ -1411,7 +1411,7 @@ export const App: React.FC = () => {
           setActiveTab('dashboard');
           return;
         }
-        setActiveTab('portal-parceiro');
+        setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
         return;
       }
       if (roleLower.includes('camareira') || roleLower.includes('governanca')) {
@@ -1791,7 +1791,7 @@ export const App: React.FC = () => {
       }
       const rotasPermitidas = ['portal-parceiro', 'cadastro-novo-hotel', 'area-hospede', 'minhaconta', 'catalogo-hoteis', 'pagina-hotel', 'detalhes-quarto', 'cardapio-hotel', 'pagina-404'];
       if (!rotasPermitidas.includes(activeTab)) {
-        setActiveTab('portal-parceiro');
+        setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
       }
     }
   }, [isHotelUser, isMasterAdmin, isParceiroUser, isRecepcao, isGerente, canAccessLavanderia, activeTab, isDemoHotelAtivo]);
@@ -1988,7 +1988,7 @@ export const App: React.FC = () => {
               if (savedRole && savedEmail) {
                 const rLower = savedRole.toLowerCase();
                 if (rLower.includes('parceiro') || rLower.includes('franqueado')) {
-                  setActiveTab('portal-parceiro');
+                  setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
                 } else if (rLower.includes('camareira') || rLower.includes('governanca')) {
                   setActiveTab('camareira');
                 } else {
@@ -2137,7 +2137,7 @@ export const App: React.FC = () => {
             if (!shouldStayInternal() && typeof window !== 'undefined' && !window.location.hostname.includes('localhost') && window.location.hostname !== '127.0.0.1') {
               window.location.href = 'https://app.hotelnozap.com.br/';
             } else {
-              setActiveTab('portal-parceiro');
+              setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
             }
           }}
         />
@@ -2271,7 +2271,16 @@ export const App: React.FC = () => {
   }
 
 
-  if (activeTab === 'catalogo-hoteis' || (!isAppDomain() && !isLpDomain() && !isParceirosDomain() && (pathParts.length === 0 || (pathParts[0] === 'hoteis' && pathParts.length <= 1) || pathParts[0] === 'cidades' || pathParts[0] === 'cidade'))) {
+  const isInternalAuthenticatedTab =
+    activeTab === 'portal-parceiro' ||
+    activeTab === 'cadastro-novo-hotel' ||
+    activeTab === 'dashboard' ||
+    activeTab === 'admin-dashboard' ||
+    activeTab === 'login' ||
+    activeTab === 'camareira' ||
+    activeTab === 'minhaconta';
+
+  if (activeTab === 'catalogo-hoteis' || (!isInternalAuthenticatedTab && !isAppDomain() && !isLpDomain() && !isParceirosDomain() && (pathParts.length === 0 || (pathParts[0] === 'hoteis' && pathParts.length <= 1) || pathParts[0] === 'cidades' || pathParts[0] === 'cidade'))) {
     return (
       <Suspense fallback={<PageLoadingFallback />}>
         <CatalogoHoteis 
@@ -2384,7 +2393,7 @@ export const App: React.FC = () => {
           onNavigateToHotel={handleNavigateToHotelFromAreaHospede}
           onNavigateToSystem={() => {
             if (isParceiroUser || userCadastros.temParceiro) {
-              setActiveTab('portal-parceiro');
+              setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
               return;
             }
             if (!shouldStayInternal() && typeof window !== 'undefined' && !window.location.hostname.includes('localhost') && window.location.hostname !== '127.0.0.1') {
@@ -2456,7 +2465,7 @@ export const App: React.FC = () => {
             }
             const roleLower = (userData?.role || '').toLowerCase();
             if (roleLower.includes('parceiro') || roleLower.includes('franqueado')) {
-              setActiveTab('portal-parceiro');
+              setActiveTab(prev => prev === 'cadastro-novo-hotel' ? prev : 'portal-parceiro');
               return;
             }
             if (roleLower.includes('hospede') || roleLower.includes('hóspede')) {
@@ -2546,6 +2555,46 @@ export const App: React.FC = () => {
 
   // ── Portal do Franqueado / Parceiro (Acesso pelo Login Padrão de Acordo com Perfil) ──
   const isParceiroAuthorized = isParceiroUser || isMasterAdmin || userCadastros.temParceiro;
+
+  // Renderização direta do Cadastro de Hotel do Parceiro (imune a redirecionamentos para Home)
+  if (activeTab === 'cadastro-novo-hotel' && isParceiroAuthorized && !isMasterAdmin) {
+    return (
+      <div className="min-h-screen bg-[#f8f9ff] overflow-y-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <FormHotel
+              key={hotelToEdit ? hotelToEdit.id : 'novo-hotel-parceiro'}
+              hotelToEdit={hotelToEdit}
+              preselectedPartner={preselectedPartner}
+              isAdmin={true}
+              userRole={currentUserRole || 'parceiro'}
+              onBack={() => {
+                setPreselectedPartner(null);
+                setHotelToEdit(null);
+                setActiveTab('portal-parceiro');
+              }}
+              onSaveSuccess={() => {
+                setPreselectedPartner(null);
+                setHotelToEdit(null);
+                try {
+                  const storedEmail = (localStorage.getItem('hotelnozap_user_email') || '').trim().toLowerCase();
+                  const storedId = localStorage.getItem('hotelnozap_user_id') || '';
+                  const storedName = (localStorage.getItem('hotelnozap_user_name') || '').trim();
+                  partnerDemoHotelService.buscarHotelDemo(storedId, storedEmail, storedName).then((demo) => {
+                    if (demo && demo.id) {
+                      setPartnerDemoInfo({ id: demo.id, name: demo.name, full: demo });
+                      localStorage.setItem('hotelnozap_partner_demo_active', JSON.stringify(demo));
+                    }
+                  }).catch(() => {});
+                } catch {}
+                setActiveTab('portal-parceiro');
+              }}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
 
   const isParceiroRoute = activeTab === 'portal-parceiro';
 
