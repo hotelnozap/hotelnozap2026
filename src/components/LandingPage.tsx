@@ -2076,7 +2076,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigateToLogin, onN
           </div>
 
           <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40">
-            <p>Desenvolvido para revolucionar a hotelaria independente no Brasil.</p>
+            <p className="text-center sm:text-left">Desenvolvido para revolucionar a hotelaria independente no Brasil.</p>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.hoteldozap.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block hover:opacity-90 active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Disponível no Google Play"
+            >
+              <img
+                src="/google-play-badge.png"
+                alt="Disponível no Google Play"
+                className="h-9 sm:h-11 w-auto object-contain"
+              />
+            </a>
             <div className="flex gap-4">
               <button onClick={onNavigateToLogin} className="hover:text-white transition-colors underline cursor-pointer">
                 Acessar Sistema

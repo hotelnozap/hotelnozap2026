@@ -2315,6 +2315,21 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
             </div>
           </div>
 
+          {/* Selo Google Play (Desktop & Mobile) */}
+          <a
+            href="https://play.google.com/store/apps/details?id=com.hoteldozap.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block hover:opacity-90 active:scale-95 transition-all cursor-pointer shrink-0"
+            title="Disponível no Google Play"
+          >
+            <img
+              src="/google-play-badge.png"
+              alt="Disponível no Google Play"
+              className="h-9 sm:h-11 w-auto object-contain"
+            />
+          </a>
+
           {/* Mobile: Quem Somos e Fale Conosco Centralizados entre Redes Sociais e Políticas */}
           <div className="flex md:hidden items-center justify-center gap-3 text-slate-300 font-semibold text-xs border-y border-slate-800/80 py-2.5 w-full my-1">
             <a

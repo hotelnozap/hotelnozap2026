@@ -1068,6 +1068,19 @@ export const LandingPageParceiros: React.FC<LandingPageParceirosProps> = ({
 
           <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-4 border-t border-slate-200 text-[11px] text-slate-500">
             <span>© 2026 Hotel no Zap CNPJ: 53.422.578/0001-00 • Todos os direitos reservados.</span>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.hoteldozap.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block hover:opacity-90 active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Disponível no Google Play"
+            >
+              <img
+                src="/google-play-badge.png"
+                alt="Disponível no Google Play"
+                className="h-9 sm:h-11 w-auto object-contain"
+              />
+            </a>
             <div className="flex items-center gap-1">
               <span className="material-symbols-outlined text-[#006c49] text-[16px]">lock</span>
               <span>Ambiente Seguro SSL 256-bit</span>

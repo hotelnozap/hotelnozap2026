@@ -1467,6 +1467,21 @@ const LpAssinar: React.FC<LpAssinarProps> = ({ onNavigateToLP, onNavigateToLogin
           <span>•</span>
           <a href="/fale-conosco" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700 transition-colors">Fale Conosco</a>
         </div>
+        <div className="pt-1 flex justify-center">
+          <a
+            href="https://play.google.com/store/apps/details?id=com.hoteldozap.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block hover:opacity-90 active:scale-95 transition-all cursor-pointer shrink-0"
+            title="Disponível no Google Play"
+          >
+            <img
+              src="/google-play-badge.png"
+              alt="Disponível no Google Play"
+              className="h-9 sm:h-11 w-auto object-contain"
+            />
+          </a>
+        </div>
       </footer>
     </div>
   );
