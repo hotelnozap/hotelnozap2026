@@ -18,16 +18,8 @@ Allow: /parceiros
 Allow: /assinar
 Allow: /cardapio/*
 
-# Bloqueio de áreas administrativas e autenticadas
+# Bloqueio apenas de endpoints internos de API
 Disallow: /api/
-Disallow: /login
-Disallow: /paineladmin
-Disallow: /dashboard
-Disallow: /admin
-Disallow: /camareira
-Disallow: /minhaconta
-Disallow: /checkout
-Disallow: /portal-parceiro
 
 # Permissão explícita para Rastreadores de Busca por IA (GEO - Generative Engine Optimization)
 User-agent: Google-Extended

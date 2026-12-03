@@ -408,6 +408,38 @@ export const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [activeTab]);
 
+  // Atualiza dinamicamente a meta tag robots sem expor rotas privadas no robots.txt
+  useEffect(() => {
+    const privateTabs = new Set([
+      'dashboard',
+      'admin-dashboard',
+      'reservas',
+      'mapa',
+      'caixa',
+      'login',
+      'usuarios',
+      'cadastro-hoteis',
+      'parceiros',
+      'planos',
+      'camareira',
+      'minhaconta',
+      'perfil',
+      'portal-parceiro',
+      'cadastro-novo-hotel',
+      'checkout-parceiro',
+    ]);
+    const isAppSubdomain =
+      typeof window !== 'undefined' && window.location.hostname === 'app.hotelnozap.com.br';
+    const shouldNoIndex = isAppSubdomain || privateTabs.has(activeTab);
+    let metaRobots = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!metaRobots) {
+      metaRobots = document.createElement('meta');
+      metaRobots.name = 'robots';
+      document.head.appendChild(metaRobots);
+    }
+    metaRobots.content = shouldNoIndex ? 'noindex, nofollow' : 'index, follow';
+  }, [activeTab]);
+
   useEffect(() => {
     const handleLocationChange = () => {
       if (checkIsAssinarUrl(window.location.pathname, window.location.search, window.location.hash)) {

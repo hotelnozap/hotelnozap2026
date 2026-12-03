@@ -86,6 +86,15 @@
           "value": "*"
         }
       ]
+    },
+    {
+      "source": "/(api|login|paineladmin|dashboard|admin|camareira|minhaconta|checkout|portal-parceiro)(/.*)?",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "redirects": [
