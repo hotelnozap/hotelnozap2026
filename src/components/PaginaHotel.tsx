@@ -529,10 +529,27 @@ export const PaginaHotel: React.FC<PaginaHotelProps> = ({
         }
       }
 
-      // Regra de segurança: o Hotel Morada da Lua é para testes e só deve carregar se o link foi digitado por completo ('hotelmoradadalua')
+      // Regra de segurança: hotéis demo/teste só devem carregar quando o link completo do próprio hotel for acionado
       if (targetHotel && isHotelMoradaDaLua(targetHotel)) {
         const normTypedSlug = (cleanSlug || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const isFullSlugTyped = normTypedSlug === 'hotelmoradadalua';
+        const targetNameNoHyphen = (targetHotel.name || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]/g, '');
+        const targetLinkNoHyphen = targetHotel.link
+          ? targetHotel.link
+              .replace(/^(https?:\/\/[^\/]+)?\/?(hotel|hoteis)\/?/i, '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+          : '';
+        const isFullSlugTyped =
+          Boolean(normTypedSlug) && (
+            normTypedSlug === 'hotelmoradadalua' ||
+            normTypedSlug === targetNameNoHyphen ||
+            (Boolean(targetLinkNoHyphen) && normTypedSlug === targetLinkNoHyphen) ||
+            cleanSlug === targetHotel.id
+          );
         if (!isFullSlugTyped) {
           targetHotel = null;
         }
