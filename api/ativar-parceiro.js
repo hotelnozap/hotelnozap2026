@@ -159,27 +159,51 @@ export default async function handler(req, res) {
         }
       }
 
-      let insertRes = await supabaseAdmin.from('hoteis').insert([rawPayload]).select('*').single();
+      const workingPayload = { ...rawPayload };
+      let insertRes = null;
 
-      // Fallback para colunas opcionais ausentes no schema (42703)
-      if (insertRes.error && (insertRes.error.code === '42703' || /column .* does not exist/i.test(insertRes.error.message || ''))) {
-        const trimmed = { ...rawPayload };
-        delete trimmed.link;
-        delete trimmed.instagram;
-        delete trimmed.facebook;
-        delete trimmed.tiktok;
-        delete trimmed.whatsapp;
-        delete trimmed.parceiro_referencia;
-        delete trimmed.numero;
-        delete trimmed.agente_ia;
-        delete trimmed.is_top_10;
-        insertRes = await supabaseAdmin.from('hoteis').insert([trimmed]).select('*').single();
-      }
+      for (let attempt = 0; attempt < 15; attempt++) {
+        insertRes = await supabaseAdmin.from('hoteis').insert([workingPayload]).select('*').single();
+        if (!insertRes.error) break;
 
-      // Fallback para CNPJ duplicado (23505)
-      if (insertRes.error && (insertRes.error.code === '23505' || /hoteis_cnpj_key|duplicate key.*cnpj/i.test(insertRes.error.message || ''))) {
-        const randCnpj = `${String(Math.floor(10 + Math.random() * 89))}.${String(Math.floor(100 + Math.random() * 899))}.${String(Math.floor(100 + Math.random() * 899))}/0001-${String(Math.floor(10 + Math.random() * 89))}`;
-        insertRes = await supabaseAdmin.from('hoteis').insert([{ ...rawPayload, cnpj: randCnpj }]).select('*').single();
+        const errCode = insertRes.error.code || '';
+        const errMsg = insertRes.error.message || '';
+
+        // Coluna ausente no schema cache do PostgREST (PGRST204) ou PostgreSQL (42703)
+        if (
+          errCode === 'PGRST204' ||
+          errCode === '42703' ||
+          /Could not find the '([^']+)' column/i.test(errMsg) ||
+          /column "?([^"\s.]+)"? .* does not exist/i.test(errMsg)
+        ) {
+          const match =
+            errMsg.match(/Could not find the '([^']+)' column/i) ||
+            errMsg.match(/column "?([^"\s.]+)"? .* does not exist/i);
+          const missingCol = match?.[1];
+          if (missingCol && Object.prototype.hasOwnProperty.call(workingPayload, missingCol)) {
+            delete workingPayload[missingCol];
+            continue;
+          }
+          // Fallback caso não consiga extrair o nome da coluna
+          delete workingPayload.is_top_10;
+          delete workingPayload.agente_ia;
+          delete workingPayload.parceiro_referencia;
+          delete workingPayload.numero;
+          delete workingPayload.link;
+          delete workingPayload.instagram;
+          delete workingPayload.facebook;
+          delete workingPayload.tiktok;
+          delete workingPayload.whatsapp;
+          continue;
+        }
+
+        // Fallback para CNPJ duplicado (23505) mantendo workingPayload já limpo
+        if (errCode === '23505' || /hoteis_cnpj_key|duplicate key.*cnpj/i.test(errMsg)) {
+          workingPayload.cnpj = `${String(Math.floor(10 + Math.random() * 89))}.${String(Math.floor(100 + Math.random() * 899))}.${String(Math.floor(100 + Math.random() * 899))}/0001-${String(Math.floor(10 + Math.random() * 89))}`;
+          continue;
+        }
+
+        break;
       }
 
       if (insertRes.error || !insertRes.data?.id) {
@@ -216,6 +240,57 @@ export default async function handler(req, res) {
           .from('usuarios')
           .update({ hotel_id: createdHotel.id })
           .eq('id', dbUser.id);
+      }
+
+      // Se o parceiro informou um e-mail de login específico para o hotel, cria/vincula via service role (sem erro de RLS)
+      if (body?.hotelUser && body.hotelUser.email) {
+        const hEmail = String(body.hotelUser.email).trim().toLowerCase();
+        const hPassword = String(body.hotelUser.password || '123456');
+        const hName = String(body.hotelUser.name || createdHotel.nome || 'Gestor do Hotel').trim();
+        try {
+          const { data: existingHotelUser } = await supabaseAdmin
+            .from('usuarios')
+            .select('id, auth_user_id')
+            .ilike('email', hEmail)
+            .maybeSingle();
+
+          if (!existingHotelUser?.id) {
+            let newAuthId = null;
+            const { data: authCreated } = await supabaseAdmin.auth.admin.createUser({
+              email: hEmail,
+              password: hPassword,
+              email_confirm: true,
+              user_metadata: {
+                name: hName,
+                nome: hName,
+                perfil: 'Hotel',
+                cargo: body.hotelUser.cargo || 'Gerente Geral',
+                hotel_id: createdHotel.id
+              }
+            });
+            newAuthId = authCreated?.user?.id || null;
+
+            await supabaseAdmin.from('usuarios').insert([{
+              nome: hName,
+              email: hEmail,
+              cargo: body.hotelUser.cargo || 'Gerente Geral',
+              perfil: 'Hotel',
+              telefone: body.hotelUser.phone || null,
+              status: body.hotelUser.status || 'ativo',
+              password: hPassword,
+              auth_user_id: newAuthId,
+              hotel_id: createdHotel.id,
+              cep: body.hotelUser.cep || null,
+              logradouro: body.hotelUser.street || null,
+              numero: body.hotelUser.streetNumber || null,
+              bairro: body.hotelUser.neighborhood || null,
+              cidade: body.hotelUser.city || null,
+              uf: body.hotelUser.uf || null
+            }]);
+          }
+        } catch (hotelUserErr) {
+          console.warn('[ATIVAR-PARCEIRO:create_partner_hotel] Aviso ao criar usuário do hotel:', hotelUserErr);
+        }
       }
 
       return res.status(200).json({

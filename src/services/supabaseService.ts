@@ -867,6 +867,7 @@ export const hoteisService = {
           return { success: false, id: null, error: 'Sessão expirada. Faça login novamente para cadastrar seu hotel.' };
         }
         const defaultRooms = Array.isArray((hotel as any).__defaultRooms) ? (hotel as any).__defaultRooms : undefined;
+        const hotelUser = (hotel as any).__hotelUser || undefined;
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (accessToken) {
           headers['Authorization'] = `Bearer ${accessToken}`;
@@ -878,6 +879,7 @@ export const hoteisService = {
             action: 'create_partner_hotel',
             hotelPayload: payload,
             defaultRooms,
+            hotelUser,
             partnerEmail,
             partnerUserId
           })
@@ -896,8 +898,8 @@ export const hoteisService = {
       let error = result.error;
       let data = result.data;
 
-      // Fallback gracioso se o banco ainda não possuir as novas colunas opcionais (erro 42703)
-      if (error && (error.code === '42703' || error.message?.includes('link') || error.message?.includes('is_top_10') || error.message?.includes('instagram') || error.message?.includes('facebook') || error.message?.includes('tiktok') || error.message?.includes('whatsapp') || error.message?.includes('parceiro_referencia') || error.message?.includes('numero') || error.message?.includes('agente_ia'))) {
+      // Fallback gracioso se o banco ainda não possuir as novas colunas opcionais (42703 ou PGRST204)
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('Could not find the') || error.message?.includes('link') || error.message?.includes('is_top_10') || error.message?.includes('instagram') || error.message?.includes('facebook') || error.message?.includes('tiktok') || error.message?.includes('whatsapp') || error.message?.includes('parceiro_referencia') || error.message?.includes('numero') || error.message?.includes('agente_ia'))) {
         delete payload.link;
         delete payload.instagram;
         delete payload.facebook;

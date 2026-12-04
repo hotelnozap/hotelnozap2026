@@ -1356,11 +1356,30 @@ export const FormHotel: React.FC<FormHotelProps> = ({
           payload.instanceName = finalInstanceName;
           payload.whatsappInstances = Math.max(Number(payload.whatsappInstances || 1), 1);
 
+          const loggedEmail = (typeof window !== 'undefined' ? (localStorage.getItem('hotelnozap_user_email') || '') : '').trim().toLowerCase();
+          const isSamePartnerEmail = isParceiroUser() && !isAdminMasterUser() && loginEmail.trim().toLowerCase() === loggedEmail;
+
           if (isParceiroUser()) {
             (payload as any).is_demo = true;
             (payload as any).isDemo = true;
             if (!isAdminMasterUser()) {
               (payload as any).__defaultRooms = QUARTOS_PADRAO_10_EXEMPLO;
+              if (loginEmail.trim() && !isSamePartnerEmail && (password.trim() || '123456').length >= 6) {
+                (payload as any).__hotelUser = {
+                  email: loginEmail.trim().toLowerCase(),
+                  password: password.trim() || '123456',
+                  name: managerName.trim() || nomeFantasia.trim() || 'Gestor do Hotel',
+                  cargo: managerRole.trim() || 'Gerente Geral',
+                  phone: managerWhatsapp.replace(/\D/g, '') || phone.replace(/\D/g, ''),
+                  status: status === 'ativo' ? 'ativo' : 'inativo',
+                  cep: cep.trim(),
+                  street: street.trim(),
+                  streetNumber: streetNumber.trim(),
+                  neighborhood: neighborhood.trim(),
+                  city: city.trim(),
+                  uf: uf.trim().toUpperCase()
+                };
+              }
             }
             if (!payload.notes || !payload.notes.includes('[DEMO_PARCEIRO]')) {
               payload.notes = payload.notes ? `${payload.notes} [DEMO_PARCEIRO]` : '[DEMO_PARCEIRO]';
@@ -1410,10 +1429,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
             } catch (_) {}
           }
 
-          const loggedEmail = (typeof window !== 'undefined' ? (localStorage.getItem('hotelnozap_user_email') || '') : '').trim().toLowerCase();
-          const isSamePartnerEmail = isParceiroUser() && !isAdminMasterUser() && loginEmail.trim().toLowerCase() === loggedEmail;
-
-          if (loginEmail && loginEmail.trim() && !isSamePartnerEmail) {
+          if (loginEmail && loginEmail.trim() && !isSamePartnerEmail && !(isParceiroUser() && !isAdminMasterUser())) {
             const effectivePassword = password.trim() || (isParceiroUser() ? '123456' : '');
             const effectiveConfirmPassword = confirmPassword.trim() || (isParceiroUser() ? '123456' : '');
 
