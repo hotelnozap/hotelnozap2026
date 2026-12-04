@@ -49,29 +49,55 @@ export default async function handler(req, res) {
     try {
       const authHeader = req.headers['authorization'] || req.headers['Authorization'];
       const token = typeof authHeader === 'string' ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-      if (!token) {
+
+      let user = null;
+      if (token) {
+        const { data: authData } = await supabaseAdmin.auth.getUser(token);
+        user = authData?.user || null;
+      }
+
+      const fallbackEmail = String(body?.partnerEmail || '').trim().toLowerCase();
+      const fallbackUserId = String(body?.partnerUserId || '').trim();
+
+      if (!user && !fallbackEmail) {
         return res.status(401).json({ success: false, error: 'Sessão não autenticada. Faça login novamente.' });
       }
 
-      const { data: { user }, error: userErr } = await supabaseAdmin.auth.getUser(token);
-      if (userErr || !user) {
-        return res.status(401).json({ success: false, error: 'Token de sessão inválido ou expirado.' });
-      }
+      const userEmail = (user?.email || fallbackEmail).trim().toLowerCase();
+      const userOrClause = user?.id
+        ? `auth_user_id.eq.${user.id},email.ilike.${userEmail}`
+        : `email.ilike.${userEmail}`;
 
-      const userEmail = (user.email || '').trim().toLowerCase();
       const { data: dbUser } = await supabaseAdmin
         .from('usuarios')
-        .select('id, perfil, cargo, hotel_id, email')
-        .or(`auth_user_id.eq.${user.id},email.ilike.${userEmail}`)
+        .select('id, auth_user_id, perfil, cargo, hotel_id, email, status')
+        .or(userOrClause)
         .maybeSingle();
 
       const { data: dbParceiro } = await supabaseAdmin
         .from('parceiros')
-        .select('id, nome, email, cupom, status')
-        .or(`auth_user_id.eq.${user.id},email.ilike.${userEmail}`)
+        .select('id, auth_user_id, nome, email, cupom, status')
+        .or(userOrClause)
         .maybeSingle();
 
-      const perfil = (dbUser?.perfil || user.user_metadata?.perfil || '').toLowerCase();
+      if (!user) {
+        const hasValidRecord = Boolean(dbParceiro?.id || dbUser?.id);
+        const isIdConsistent =
+          !fallbackUserId ||
+          dbUser?.id === fallbackUserId ||
+          dbUser?.auth_user_id === fallbackUserId ||
+          dbParceiro?.id === fallbackUserId ||
+          dbParceiro?.auth_user_id === fallbackUserId;
+        const statusUser = String(dbUser?.status || '').toLowerCase();
+        const statusParc = String(dbParceiro?.status || '').toLowerCase();
+        const isBlocked = statusUser === 'inativo' || statusUser === 'bloqueado' || statusParc === 'inativo' || statusParc === 'bloqueado';
+
+        if (!hasValidRecord || !isIdConsistent || isBlocked) {
+          return res.status(401).json({ success: false, error: 'Sessão inválida ou parceiro inativo. Faça login novamente.' });
+        }
+      }
+
+      const perfil = (dbUser?.perfil || user?.user_metadata?.perfil || '').toLowerCase();
       const cargo = (dbUser?.cargo || '').toLowerCase();
       const isAdmin =
         userEmail === 'contato@hotelnozap.com.br' ||

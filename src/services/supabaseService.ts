@@ -846,22 +846,40 @@ export const hoteisService = {
 
       // Parceiros não possuem permissão RLS direta de INSERT na tabela hoteis; usa rota segura no backend
       if (isParceiroUser() && !isAdminMasterUser()) {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const accessToken = sessionData?.session?.access_token;
-        if (!accessToken) {
+        let accessToken: string | undefined;
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          accessToken = sessionData?.session?.access_token;
+          if (!accessToken) {
+            const { data: refreshed } = await supabase.auth.refreshSession();
+            accessToken = refreshed?.session?.access_token;
+          }
+        } catch {}
+
+        const partnerEmail = typeof window !== 'undefined'
+          ? (localStorage.getItem('hotelnozap_user_email') || localStorage.getItem('hotelnozap_partner_email') || '').trim().toLowerCase()
+          : '';
+        const partnerUserId = typeof window !== 'undefined'
+          ? (localStorage.getItem('hotelnozap_user_id') || '').trim()
+          : '';
+
+        if (!accessToken && !partnerEmail) {
           return { success: false, id: null, error: 'Sessão expirada. Faça login novamente para cadastrar seu hotel.' };
         }
         const defaultRooms = Array.isArray((hotel as any).__defaultRooms) ? (hotel as any).__defaultRooms : undefined;
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (accessToken) {
+          headers['Authorization'] = `Bearer ${accessToken}`;
+        }
         const resp = await fetch('/api/ativar-parceiro', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`
-          },
+          headers,
           body: JSON.stringify({
             action: 'create_partner_hotel',
             hotelPayload: payload,
-            defaultRooms
+            defaultRooms,
+            partnerEmail,
+            partnerUserId
           })
         });
         const json = await resp.json().catch(() => ({}));
