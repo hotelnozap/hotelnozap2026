@@ -44,6 +44,168 @@ export default async function handler(req, res) {
 
   const supabaseAdmin = getSupabaseAdmin();
 
+  // ── AÇÃO DO PARCEIRO: CADASTRAR SEU PRÓPRIO HOTEL (BYPASS RLS COM SERVICE ROLE + LIMITE DE 1 HOTEL) ──
+  if (body?.action === 'create_partner_hotel') {
+    try {
+      const authHeader = req.headers['authorization'] || req.headers['Authorization'];
+      const token = typeof authHeader === 'string' ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+      if (!token) {
+        return res.status(401).json({ success: false, error: 'Sessão não autenticada. Faça login novamente.' });
+      }
+
+      const { data: { user }, error: userErr } = await supabaseAdmin.auth.getUser(token);
+      if (userErr || !user) {
+        return res.status(401).json({ success: false, error: 'Token de sessão inválido ou expirado.' });
+      }
+
+      const userEmail = (user.email || '').trim().toLowerCase();
+      const { data: dbUser } = await supabaseAdmin
+        .from('usuarios')
+        .select('id, perfil, cargo, hotel_id, email')
+        .or(`auth_user_id.eq.${user.id},email.ilike.${userEmail}`)
+        .maybeSingle();
+
+      const { data: dbParceiro } = await supabaseAdmin
+        .from('parceiros')
+        .select('id, nome, email, cupom, status')
+        .or(`auth_user_id.eq.${user.id},email.ilike.${userEmail}`)
+        .maybeSingle();
+
+      const perfil = (dbUser?.perfil || user.user_metadata?.perfil || '').toLowerCase();
+      const cargo = (dbUser?.cargo || '').toLowerCase();
+      const isAdmin =
+        userEmail === 'contato@hotelnozap.com.br' ||
+        perfil.includes('admin') ||
+        perfil.includes('super') ||
+        perfil.includes('master') ||
+        cargo.includes('admin');
+      const isPartner =
+        Boolean(dbParceiro?.id) ||
+        perfil.includes('parceiro') ||
+        perfil.includes('franqueado') ||
+        cargo.includes('parceiro') ||
+        cargo.includes('franqueado');
+
+      if (!isAdmin && !isPartner) {
+        return res.status(403).json({
+          success: false,
+          error: 'Permissão negada: apenas parceiros ou administradores podem cadastrar hotel por esta rota.'
+        });
+      }
+
+      // Garante no backend o limite de 1 hotel por parceiro
+      if (!isAdmin) {
+        const filters = [];
+        if (userEmail) {
+          filters.push(`email_login.ilike.${userEmail}`);
+          filters.push(`email_gerente.ilike.${userEmail}`);
+        }
+        if (dbParceiro?.cupom) {
+          filters.push(`parceiro_referencia.eq.${dbParceiro.cupom}`);
+        }
+        if (filters.length > 0) {
+          const { data: existingHotels } = await supabaseAdmin
+            .from('hoteis')
+            .select('id, nome')
+            .or(filters.join(','))
+            .limit(1);
+          if (existingHotels && existingHotels.length > 0) {
+            return res.status(409).json({
+              success: false,
+              error: `Este parceiro já possui o hotel "${existingHotels[0].nome || 'cadastrado'}" em seu nome. Não é permitido mais de um hotel por parceiro.`
+            });
+          }
+        }
+      }
+
+      const rawPayload = body?.hotelPayload && typeof body.hotelPayload === 'object' ? { ...body.hotelPayload } : {};
+      if (!rawPayload.nome) {
+        return res.status(400).json({ success: false, error: 'Nome do hotel é obrigatório.' });
+      }
+
+      // Garante vínculo do parceiro e plano exclusivo de parceiro quando não for admin
+      if (!isAdmin) {
+        if (!rawPayload.parceiro_referencia && dbParceiro?.cupom) {
+          rawPayload.parceiro_referencia = dbParceiro.cupom;
+        }
+        if (!rawPayload.plano || !String(rawPayload.plano).toLowerCase().includes('parceiro')) {
+          rawPayload.plano = 'Parceiro VIP (12 Meses)';
+        }
+      }
+
+      let insertRes = await supabaseAdmin.from('hoteis').insert([rawPayload]).select('*').single();
+
+      // Fallback para colunas opcionais ausentes no schema (42703)
+      if (insertRes.error && (insertRes.error.code === '42703' || /column .* does not exist/i.test(insertRes.error.message || ''))) {
+        const trimmed = { ...rawPayload };
+        delete trimmed.link;
+        delete trimmed.instagram;
+        delete trimmed.facebook;
+        delete trimmed.tiktok;
+        delete trimmed.whatsapp;
+        delete trimmed.parceiro_referencia;
+        delete trimmed.numero;
+        delete trimmed.agente_ia;
+        delete trimmed.is_top_10;
+        insertRes = await supabaseAdmin.from('hoteis').insert([trimmed]).select('*').single();
+      }
+
+      // Fallback para CNPJ duplicado (23505)
+      if (insertRes.error && (insertRes.error.code === '23505' || /hoteis_cnpj_key|duplicate key.*cnpj/i.test(insertRes.error.message || ''))) {
+        const randCnpj = `${String(Math.floor(10 + Math.random() * 89))}.${String(Math.floor(100 + Math.random() * 899))}.${String(Math.floor(100 + Math.random() * 899))}/0001-${String(Math.floor(10 + Math.random() * 89))}`;
+        insertRes = await supabaseAdmin.from('hoteis').insert([{ ...rawPayload, cnpj: randCnpj }]).select('*').single();
+      }
+
+      if (insertRes.error || !insertRes.data?.id) {
+        return res.status(400).json({
+          success: false,
+          error: `Falha ao criar hotel: ${insertRes.error?.message || 'Erro ao inserir no banco.'}`
+        });
+      }
+
+      const createdHotel = insertRes.data;
+
+      // Cadastra quartos padrão via service role caso enviados
+      if (Array.isArray(body?.defaultRooms) && body.defaultRooms.length > 0) {
+        const roomsToInsert = body.defaultRooms.map((q) => ({ ...q, hotel_id: createdHotel.id }));
+        const { error: roomErr } = await supabaseAdmin.from('quartos').insert(roomsToInsert);
+        if (roomErr) {
+          const simplified = roomsToInsert.map((r) => ({
+            hotel_id: r.hotel_id,
+            numero: r.numero,
+            tipo: r.tipo,
+            andar: r.andar,
+            status: r.status,
+            capacidade: r.capacidade,
+            valor_diaria: r.valor_diaria,
+            observacoes: r.observacoes
+          }));
+          await supabaseAdmin.from('quartos').insert(simplified);
+        }
+      }
+
+      // Vincula hotel_id ao registro do parceiro em usuarios, se ainda estiver vazio
+      if (dbUser?.id && !dbUser.hotel_id) {
+        await supabaseAdmin
+          .from('usuarios')
+          .update({ hotel_id: createdHotel.id })
+          .eq('id', dbUser.id);
+      }
+
+      return res.status(200).json({
+        success: true,
+        id: createdHotel.id,
+        hotel: createdHotel
+      });
+    } catch (err) {
+      console.error('[ATIVAR-PARCEIRO:create_partner_hotel] Exceção:', err);
+      return res.status(500).json({
+        success: false,
+        error: err.message || 'Erro interno ao cadastrar hotel do parceiro.'
+      });
+    }
+  }
+
   // ── AÇÃO ADMINISTRATIVA: ATUALIZAR / CRIAR ACESSO AUTH + USUÁRIOS DO PARCEIRO ──
   if (body?.action === 'update_auth') {
     const isAdmin = await verifyIsAdmin(req, supabaseAdmin);

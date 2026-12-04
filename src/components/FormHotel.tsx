@@ -456,6 +456,9 @@ export const FormHotel: React.FC<FormHotelProps> = ({
         (p.tag && p.tag.toLowerCase().includes('parceiro')) ||
         (p.name && p.name.toLowerCase().includes('parceiro'))
       );
+      if (isParceiro && !isAdmin) {
+        return isPartnerPlan;
+      }
       if (isPartnerPlan && !isParceiro && !isAdmin) {
         return false;
       }
@@ -489,8 +492,18 @@ export const FormHotel: React.FC<FormHotelProps> = ({
   // Quantidade de dias totais (dias base + bônus) com base no plano selecionado
   const pacoteDias = useMemo(() => {
     if (isGoogleMaps) return 3650;
-    const planoObj = planos.find(p => isPlanSelected(p)) || planos.find(p => p.name?.toLowerCase() === selectedPlan.toLowerCase());
+    const selectedLower = (selectedPlan || '').toLowerCase();
+    const planoObj = planos.find(p => isPlanSelected(p)) || planos.find(p => p.name?.toLowerCase() === selectedLower);
     if (planoObj) {
+      const pLower = (planoObj.name || '').toLowerCase();
+      if (
+        planoObj.exclusivo_parceiro ||
+        pLower.includes('parceiro') ||
+        pLower.includes('12 meses') ||
+        Number(planoObj.trialDays || planoObj.bonusDays) >= 360
+      ) {
+        return 365;
+      }
       if (planoObj.name.includes('Abordagem') || (Number(planoObj.basePrice) === 0 && Number(planoObj.trialDays || planoObj.bonusDays) >= 60)) return 60;
       if (planoObj.name.includes('1 Crédito')) return 45;
       if (planoObj.name.includes('2 Créditos')) return 75;
@@ -499,6 +512,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
       if (planoObj.name.includes('12 Créditos')) return 425;
       if (planoObj.name.includes('Google Maps') || (planoObj.name.includes('Grátis') && !planoObj.name.includes('Abordagem'))) return 3650;
     }
+    if (selectedLower.includes('parceiro') || selectedLower.includes('12 meses')) return 365;
     return 45; // Padrão degustação 45 dias
   }, [selectedPlan, planos, isGoogleMaps]);
 
@@ -1226,7 +1240,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
       const currentHotelId = hotelToEdit?.id || currentHotelService.getCurrentHotel().id;
       const dbHotelId = resolveHotelDbId(currentHotelId);
 
-      const numCreditos = isGoogleMaps ? 0 : (pacoteDias >= 425 ? 12 : pacoteDias >= 225 ? 6 : pacoteDias >= 120 ? 3 : pacoteDias >= 75 ? 2 : 1);
+      const numCreditos = isGoogleMaps ? 0 : (pacoteDias >= 365 ? 12 : pacoteDias >= 225 ? 6 : pacoteDias >= 120 ? 3 : pacoteDias >= 75 ? 2 : 1);
       const dataExpFinal = isGoogleMaps ? '2099-12-31T23:59:59.000Z' : previsaoCreditos.dataExpiracao;
       const degustacaoFinal = isGoogleMaps ? false : (infoCreditosState?.emDegustacao || false);
 
@@ -1282,6 +1296,9 @@ export const FormHotel: React.FC<FormHotelProps> = ({
           if (isParceiroUser()) {
             (payload as any).is_demo = true;
             (payload as any).isDemo = true;
+            if (!isAdminMasterUser()) {
+              (payload as any).__defaultRooms = QUARTOS_PADRAO_10_EXEMPLO;
+            }
             if (!payload.notes || !payload.notes.includes('[DEMO_PARCEIRO]')) {
               payload.notes = payload.notes ? `${payload.notes} [DEMO_PARCEIRO]` : '[DEMO_PARCEIRO]';
             }
@@ -1301,7 +1318,8 @@ export const FormHotel: React.FC<FormHotelProps> = ({
           );
 
           // Cadastro automático dos 10 quartos (3 solteiro, 4 casal, 3 triplo)
-          if (isParceiroUser() || Number(calculatedCapacity) === 10) {
+          // Para parceiro não-admin, os 10 quartos já foram inseridos no backend via create_partner_hotel
+          if ((isParceiroUser() && isAdminMasterUser()) || (!isParceiroUser() && Number(calculatedCapacity) === 10)) {
             try {
               await cadastrar10QuartosPadrao(hotelCriadoId);
               console.log(`[FormHotel] 10 quartos padrão vinculados com sucesso ao hotel ${hotelCriadoId}`);
@@ -1329,7 +1347,10 @@ export const FormHotel: React.FC<FormHotelProps> = ({
             } catch (_) {}
           }
 
-          if (loginEmail && loginEmail.trim()) {
+          const loggedEmail = (typeof window !== 'undefined' ? (localStorage.getItem('hotelnozap_user_email') || '') : '').trim().toLowerCase();
+          const isSamePartnerEmail = isParceiroUser() && !isAdminMasterUser() && loginEmail.trim().toLowerCase() === loggedEmail;
+
+          if (loginEmail && loginEmail.trim() && !isSamePartnerEmail) {
             const effectivePassword = password.trim() || (isParceiroUser() ? '123456' : '');
             const effectiveConfirmPassword = confirmPassword.trim() || (isParceiroUser() ? '123456' : '');
 
@@ -3093,7 +3114,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+          <div className={`grid grid-cols-1 ${isAdminMasterUser() ? 'md:grid-cols-3' : 'md:grid-cols-1'} gap-4 md:gap-5`}>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
@@ -3126,45 +3147,49 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </p>
             </div>
 
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                URL da API / Webhook Endpoint
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-2.5 text-slate-400 material-symbols-outlined text-base">link</span>
-                <input 
-                  type="url" 
-                  value={apiUrl}
-                  onChange={(e) => setApiUrl(e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono text-xs"
-                />
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1">Endereço do gateway de mensageria</p>
-            </div>
+            {isAdminMasterUser() && (
+              <>
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    URL da API / Webhook Endpoint
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-2.5 text-slate-400 material-symbols-outlined text-base">link</span>
+                    <input 
+                      type="url" 
+                      value={apiUrl}
+                      onChange={(e) => setApiUrl(e.target.value)}
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono text-xs"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">Endereço do gateway de mensageria</p>
+                </div>
 
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                API Key / Token de Autenticação
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-2.5 text-slate-400 material-symbols-outlined text-base">key</span>
-                <input 
-                  type="text" 
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono text-xs"
-                />
-                <button 
-                  type="button" 
-                  onClick={() => copyToClipboard(apiKey)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer" 
-                  title="Copiar Chave"
-                >
-                  <span className="material-symbols-outlined text-lg">content_copy</span>
-                </button>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1">Chave privada de segurança da API</p>
-            </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    API Key / Token de Autenticação
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-2.5 text-slate-400 material-symbols-outlined text-base">key</span>
+                    <input 
+                      type="text" 
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono text-xs"
+                    />
+                    <button 
+                      type="button" 
+                      onClick={() => copyToClipboard(apiKey)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer" 
+                      title="Copiar Chave"
+                    >
+                      <span className="material-symbols-outlined text-lg">content_copy</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">Chave privada de segurança da API</p>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

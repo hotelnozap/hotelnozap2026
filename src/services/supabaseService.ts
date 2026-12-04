@@ -844,6 +844,36 @@ export const hoteisService = {
         is_top_10: Boolean(hotel.isTop10)
       };
 
+      // Parceiros não possuem permissão RLS direta de INSERT na tabela hoteis; usa rota segura no backend
+      if (isParceiroUser() && !isAdminMasterUser()) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) {
+          return { success: false, id: null, error: 'Sessão expirada. Faça login novamente para cadastrar seu hotel.' };
+        }
+        const defaultRooms = Array.isArray((hotel as any).__defaultRooms) ? (hotel as any).__defaultRooms : undefined;
+        const resp = await fetch('/api/ativar-parceiro', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`
+          },
+          body: JSON.stringify({
+            action: 'create_partner_hotel',
+            hotelPayload: payload,
+            defaultRooms
+          })
+        });
+        const json = await resp.json().catch(() => ({}));
+        if (!resp.ok || !json?.success || !json?.id) {
+          return { success: false, id: null, error: json?.error || 'Falha ao criar hotel do parceiro.' };
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('hotel_novo_hotel'));
+        }
+        return { success: true, id: json.id, error: null };
+      }
+
       let result = await supabase.from('hoteis').insert([payload]).select('*').single();
       let error = result.error;
       let data = result.data;
@@ -6196,7 +6226,7 @@ export function isAdminMasterUser(): boolean {
   const role = (localStorage.getItem('hotelnozap_user_role') || '').toLowerCase().trim();
   const email = (localStorage.getItem('hotelnozap_user_email') || '').toLowerCase().trim();
   return role.includes('master') || role.includes('super admin') || role.includes('administrador') || 
-         email.includes('admin@hotelnozap.com.br') || email.includes('contato@carloshoteis.com.br') || email.includes('meutim');
+         email.includes('admin@hotelnozap.com.br') || email.includes('contato@hotelnozap.com.br') || email.includes('contato@carloshoteis.com.br') || email.includes('meutim');
 }
 
 export const FALLBACK_PLANO_PARCEIRO = {
