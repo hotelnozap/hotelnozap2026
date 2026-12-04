@@ -349,10 +349,16 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
     }
   };
 
+  const getDemoHotelUrl = (hotel: Hotel | null): string => {
+    if (!hotel) return '';
+    if (hotel.link && /^https?:\/\//i.test(hotel.link)) return hotel.link;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hotelnozap.com.br';
+    return `${origin}/hoteis/${hotel.slug || slugify(hotel.name)}`;
+  };
+
   const handleCopiarLinkDemo = () => {
     if (!partnerDemoHotel) return;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hotelnozap.com.br';
-    const url = `${origin}/hotel/${partnerDemoHotel.slug || slugify(partnerDemoHotel.name)}`;
+    const url = getDemoHotelUrl(partnerDemoHotel);
     navigator.clipboard.writeText(url);
     setCopiadoLinkDemo(true);
     setTimeout(() => setCopiadoLinkDemo(false), 2500);
@@ -1287,6 +1293,134 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
                   </div>
                 </div>
 
+              </div>
+
+              {/* LISTA DO HOTEL DE DEMONSTRAÇÃO (TESTE) DO PARCEIRO */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/60">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                      <Building2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm sm:text-base font-black text-slate-900">
+                        Meu Hotel de Demonstração (Teste)
+                      </h2>
+                      <p className="text-[11px] sm:text-xs text-slate-500">
+                        Hotel modelo exclusivo para você apresentar o sistema aos seus clientes (não aparece na vitrine pública).
+                      </p>
+                    </div>
+                  </div>
+                  <span className="self-start sm:self-auto px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    {partnerDemoHotel ? '1 Hotel Ativo • Demo' : 'Sem Hotel Demo'}
+                  </span>
+                </div>
+
+                {partnerDemoHotel ? (
+                  <div className="divide-y divide-slate-100">
+                    <div className="p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/60 transition-colors">
+                      {/* Info do Hotel */}
+                      <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                        {partnerDemoHotel.imageUrl ? (
+                          <img
+                            src={partnerDemoHotel.imageUrl}
+                            alt={partnerDemoHotel.name}
+                            className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-xl bg-[#003400] text-emerald-300 flex items-center justify-center shrink-0 font-black text-base">
+                            {partnerDemoHotel.name?.slice(0, 2).toUpperCase() || 'HT'}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm sm:text-base font-black text-slate-900 truncate">
+                              {partnerDemoHotel.name}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 uppercase">
+                              {partnerDemoHotel.status || 'ativo'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">
+                              {partnerDemoHotel.plan || 'Parceiro VIP (12 Meses)'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              {partnerDemoHotel.cityUf || `${partnerDemoHotel.city || 'Modelo'}${partnerDemoHotel.uf ? ` / ${partnerDemoHotel.uf}` : ''}`}
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-600 truncate max-w-full sm:max-w-xs">
+                              {getDemoHotelUrl(partnerDemoHotel)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Botões de Ação */}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleCopiarLinkDemo}
+                          className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          title="Copiar link público do hotel de demonstração"
+                        >
+                          {copiadoLinkDemo ? (
+                            <>
+                              <Check className="w-4 h-4 text-emerald-950" />
+                              <span>Link Copiado!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-4 h-4" />
+                              <span>Copiar Link</span>
+                            </>
+                          )}
+                        </button>
+
+                        <a
+                          href={getDemoHotelUrl(partnerDemoHotel)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          title="Abrir página do hotel em nova aba"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                          <span>Abrir Site</span>
+                        </a>
+
+                        <button
+                          type="button"
+                          onClick={handleEntrarNoHotelDemo}
+                          className="px-3.5 py-2 rounded-xl bg-[#003400] hover:bg-[#002600] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          title="Alternar para o painel administrativo deste hotel"
+                        >
+                          <LayoutDashboard className="w-4 h-4 text-emerald-300" />
+                          <span>Acessar Painel</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="text-xs sm:text-sm text-slate-600">
+                      Você ainda não cadastrou seu hotel de demonstração gratuito (<strong>Parceiro VIP — 12 Meses</strong>).
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onNavigateToCreateHotel) {
+                          onNavigateToCreateHotel();
+                        } else {
+                          setModalCriarDemo(true);
+                        }
+                      }}
+                      className="shrink-0 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Cadastrar Meu Hotel</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* SEÇÃO DO MEIO: EVOLUÇÃO DOS GANHOS + FUNIL DE CONVERSÃO (2 COLUNAS) */}

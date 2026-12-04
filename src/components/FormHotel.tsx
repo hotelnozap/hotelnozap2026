@@ -225,6 +225,24 @@ export const FormHotel: React.FC<FormHotelProps> = ({
   // ViaCEP integration state
   const [isLoadingCep, setIsLoadingCep] = useState(false);
   const [cepError, setCepError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<string | null>(null);
+
+  const focusInvalidField = (fieldKey: string, inputId: string, message: string) => {
+    setInvalidField(fieldKey);
+    showToast(message);
+    setTimeout(() => {
+      const el = document.getElementById(inputId) as HTMLInputElement | null;
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus({ preventScroll: true });
+      }
+    }, 30);
+  };
+
+  const errBorder = (fieldKey: string) =>
+    invalidField === fieldKey
+      ? 'border-red-500 ring-2 ring-red-200 bg-red-50/40 focus:border-red-600 focus:ring-red-300'
+      : '';
 
   const handleSearchViaCep = async (rawCep: string) => {
     const clean = rawCep.replace(/\D/g, '');
@@ -1072,6 +1090,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setInvalidField(null);
     if (!hotelToEdit && isParceiroUser()) {
       try {
         const storedEmail = (localStorage.getItem('hotelnozap_user_email') || '').trim().toLowerCase();
@@ -1085,8 +1104,15 @@ export const FormHotel: React.FC<FormHotelProps> = ({
       } catch {}
     }
 
+    const isParceiroCadastro = isParceiroUser() && !isAdminMasterUser();
+
+    if (!isGoogleMaps && !razaoSocial.trim()) {
+      focusInvalidField('razaoSocial', 'hotel_razao_social', 'Preencha o campo obrigatório: Razão Social / Nome Oficial do Estabelecimento.');
+      return;
+    }
+
     if (!nomeFantasia.trim()) {
-      showToast('Por favor, informe o Nome do Estabelecimento.');
+      focusInvalidField('nomeFantasia', 'hotel_nome_fantasia', 'Preencha o campo obrigatório: Nome Fantasia / Nome do Hotel.');
       return;
     }
 
@@ -1116,6 +1142,51 @@ export const FormHotel: React.FC<FormHotelProps> = ({
     }
 
     if (!isGoogleMaps) {
+      if (isParceiroCadastro && (!cnpj.trim() || cnpj.trim() === '00.000.000/0001-00')) {
+        focusInvalidField('cnpj', 'hotel_cnpj', 'Preencha o campo obrigatório: CNPJ.');
+        return;
+      }
+      if (cnpj.trim() && cnpj !== '00.000.000/0001-00' && !isValidCnpj(cnpj)) {
+        focusInvalidField('cnpj', 'hotel_cnpj', 'O CNPJ informado é inválido. Por favor, verifique os dígitos.');
+        return;
+      }
+      if (!cep.trim() || cep.replace(/\D/g, '').length < 8) {
+        focusInvalidField('cep', 'hotel_cep', 'Preencha o campo obrigatório: CEP da Propriedade.');
+        return;
+      }
+      if (!link.trim()) {
+        focusInvalidField('link', 'hotel_link', 'Preencha o campo obrigatório: URL do Hotel.');
+        return;
+      }
+      if (!dataCompra.trim()) {
+        focusInvalidField('dataCompra', 'hotel_data_compra', 'Preencha o campo obrigatório: Data da Compra dos Créditos.');
+        return;
+      }
+      if (!managerName.trim()) {
+        focusInvalidField('managerName', 'hotel_manager_name', 'Preencha o campo obrigatório: Nome Completo do Proprietário / Gestor Geral.');
+        return;
+      }
+      if (isParceiroCadastro && !managerCpf.trim()) {
+        focusInvalidField('managerCpf', 'hotel_manager_cpf', 'Preencha o campo obrigatório: CPF do Responsável.');
+        return;
+      }
+      if (managerCpf.trim() && !isValidCpf(managerCpf)) {
+        focusInvalidField('managerCpf', 'hotel_manager_cpf', 'O CPF do Responsável é falso ou inválido. Digite um CPF válido.');
+        return;
+      }
+      if (!managerWhatsapp.trim()) {
+        focusInvalidField('managerWhatsapp', 'hotel_manager_whatsapp', 'Preencha o campo obrigatório: WhatsApp Pessoal do Responsável.');
+        return;
+      }
+      if (!managerEmail.trim()) {
+        focusInvalidField('managerEmail', 'hotel_manager_email', 'Preencha o campo obrigatório: E-mail Comercial do Responsável.');
+        return;
+      }
+      if (!isEditing && !loginEmail.trim()) {
+        focusInvalidField('loginEmail', 'hotel_login_email', 'Preencha o campo obrigatório: E-mail de Login Master.');
+        return;
+      }
+
       // Validação Anti-Duplicidade Geral (se preenchidos WhatsApp e Cidade)
       if (whatsappSocial.trim() || (nomeFantasia.trim() && city.trim())) {
         const dupCheck = await checkHotelDuplicity(
@@ -1131,34 +1202,22 @@ export const FormHotel: React.FC<FormHotelProps> = ({
           return;
         }
       }
-      if (!isEditing && loginEmail.trim() && !password.trim()) {
-        showToast('Por favor, informe a Senha de Acesso Master para o novo hotel.');
+      if (!isEditing && !password.trim()) {
+        focusInvalidField('password', 'hotel_password', 'Preencha o campo obrigatório: Senha de Acesso Master.');
+        return;
+      }
+      if (!isEditing && !confirmPassword.trim()) {
+        focusInvalidField('confirmPassword', 'hotel_confirm_password', 'Preencha o campo obrigatório: Repetir Senha.');
         return;
       }
 
       if (password.trim() || confirmPassword.trim()) {
         if (password !== confirmPassword) {
-          showToast('As senhas digitadas não coincidem.');
+          focusInvalidField('confirmPassword', 'hotel_confirm_password', 'As senhas digitadas não coincidem.');
           return;
         }
         if (password.length < 6) {
-          showToast('A senha de acesso master deve ter no mínimo 6 caracteres.');
-          return;
-        }
-      }
-
-      // Validação estrita de CPF do Responsável para barrar CPFs falsos
-      if (managerCpf.trim()) {
-        if (!isValidCpf(managerCpf)) {
-          showToast('O CPF do Responsável é falso ou inválido. Por favor, digite um CPF autêntico da Receita Federal.');
-          return;
-        }
-      }
-
-      // Validação de CNPJ do Hotel
-      if (cnpj.trim() && cnpj !== '00.000.000/0001-00') {
-        if (!isValidCnpj(cnpj)) {
-          showToast('O CNPJ informado é inválido. Por favor, verifique os dígitos.');
+          focusInvalidField('password', 'hotel_password', 'A senha de acesso master deve ter no mínimo 6 caracteres.');
           return;
         }
       }
@@ -1574,7 +1633,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
       </div>
 
       {/* FORMULÁRIO PRINCIPAL */}
-      <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 md:space-y-8">
 
         {isGoogleMaps ? (
           /* ========================================================================= */
@@ -1911,12 +1970,13 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                   Razão Social / Nome Oficial do Estabelecimento *
                 </label>
                 <input 
+                  id="hotel_razao_social"
                   type="text" 
                   required
                   value={razaoSocial}
-                  onChange={(e) => handleRazaoSocialChange(e.target.value)}
+                  onChange={(e) => { if (invalidField === 'razaoSocial') setInvalidField(null); handleRazaoSocialChange(e.target.value); }}
                   placeholder="Ex: Hotel Master Porto de Galinhas EIRELI" 
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] focus:ring-1 focus:ring-[#003400] bg-slate-50/30"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] focus:ring-1 focus:ring-[#003400] bg-slate-50/30 ${errBorder('razaoSocial')}`}
                 />
               </div>
 
@@ -1927,12 +1987,13 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                   </label>
                 </div>
                 <input 
+                  id="hotel_nome_fantasia"
                   type="text" 
                   required
                   value={nomeFantasia}
-                  onChange={(e) => handleNomeFantasiaChange(e.target.value)}
+                  onChange={(e) => { if (invalidField === 'nomeFantasia') setInvalidField(null); handleNomeFantasiaChange(e.target.value); }}
                   placeholder="Ex: Hotel Master Porto de Galinhas" 
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] focus:ring-1 focus:ring-[#003400] bg-slate-50/30"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] focus:ring-1 focus:ring-[#003400] bg-slate-50/30 ${errBorder('nomeFantasia')}`}
                 />
               </div>
 
@@ -1950,14 +2011,17 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                 </div>
                 <div className="relative">
                   <input 
+                    id="hotel_cnpj"
                     type="text" 
                     required
                     value={cnpj}
-                    onChange={(e) => handleCnpjChange(e.target.value)}
+                    onChange={(e) => { if (invalidField === 'cnpj') setInvalidField(null); handleCnpjChange(e.target.value); }}
                     placeholder="00.000.000/0001-00" 
                     maxLength={18}
                     className={`w-full px-3.5 py-2.5 rounded-xl border text-xs md:text-sm focus:outline-none transition-all font-mono ${
-                      cnpjCheck.exists
+                      invalidField === 'cnpj'
+                        ? 'border-red-500 ring-2 ring-red-200 bg-red-50/40 text-red-950 focus:border-red-600 focus:ring-red-300'
+                        : cnpjCheck.exists
                         ? 'border-red-500 bg-red-50/30 text-red-950 focus:border-red-600 focus:ring-1 focus:ring-red-400'
                         : cnpjValidation.isComplete && cnpj !== '00.000.000/0001-00'
                         ? cnpjValidation.isValid
@@ -2070,12 +2134,14 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </label>
               <div className="relative">
                 <input 
+                  id="hotel_cep"
                   type="text" 
+                  required
                   value={cep}
-                  onChange={handleCepChange}
+                  onChange={(e) => { if (invalidField === 'cep') setInvalidField(null); handleCepChange(e); }}
                   onBlur={() => handleSearchViaCep(cep)}
                   placeholder="55590-000" 
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono ${errBorder('cep')}`}
                 />
                 <button 
                   type="button" 
@@ -2197,11 +2263,13 @@ export const FormHotel: React.FC<FormHotelProps> = ({
 
               <div className="relative flex items-center">
                 <input 
+                  id="hotel_link"
                   type="text" 
+                  required
                   value={link}
-                  onChange={(e) => handleLinkChange(e.target.value)}
+                  onChange={(e) => { if (invalidField === 'link') setInvalidField(null); handleLinkChange(e.target.value); }}
                   placeholder="https://hotelnozap.com.br/hoteis/nomedohotel"
-                  className={`w-full pl-3.5 pr-20 py-2.5 rounded-xl border ${isUrlAvailable === false ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-[#003400]'} text-xs md:text-sm focus:outline-none bg-slate-50/50 font-mono text-emerald-900 font-semibold`}
+                  className={`w-full pl-3.5 pr-20 py-2.5 rounded-xl border ${invalidField === 'link' ? 'border-red-500 ring-2 ring-red-200 bg-red-50/40 focus:border-red-600' : isUrlAvailable === false ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-[#003400]'} text-xs md:text-sm focus:outline-none bg-slate-50/50 font-mono text-emerald-900 font-semibold`}
                 />
                 <div className="absolute right-2 flex items-center gap-1">
                   <button 
@@ -2578,10 +2646,12 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                 <span>Data da Compra dos Créditos *</span>
               </label>
               <input
+                id="hotel_data_compra"
                 type="date"
+                required
                 value={dataCompra}
-                onChange={(e) => setDataCompra(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-white font-medium cursor-pointer shadow-xs"
+                onChange={(e) => { if (invalidField === 'dataCompra') setInvalidField(null); setDataCompra(e.target.value); }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-white font-medium cursor-pointer shadow-xs ${errBorder('dataCompra')}`}
               />
               <p className="text-[11px] text-slate-500">
                 A contagem dos créditos e dias inicia nesta data.
@@ -2809,12 +2879,13 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                 Nome Completo do Proprietário / Gestor Geral *
               </label>
               <input 
+                id="hotel_manager_name"
                 type="text" 
                 required
                 value={managerName}
-                onChange={(e) => setManagerName(e.target.value)}
+                onChange={(e) => { if (invalidField === 'managerName') setInvalidField(null); setManagerName(e.target.value); }}
                 placeholder="Ex: Marcos Andrade Albuquerque" 
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30"
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 ${errBorder('managerName')}`}
               />
             </div>
 
@@ -2832,13 +2903,17 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </div>
               <div className="relative">
                 <input 
+                  id="hotel_manager_cpf"
                   type="text" 
+                  required
                   value={managerCpf}
-                  onChange={(e) => setManagerCpf(maskCpf(e.target.value))}
+                  onChange={(e) => { if (invalidField === 'managerCpf') setInvalidField(null); setManagerCpf(maskCpf(e.target.value)); }}
                   placeholder="000.000.000-00" 
                   maxLength={14}
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-xs md:text-sm focus:outline-none transition-all font-mono ${
-                    cpfCheck.exists
+                    invalidField === 'managerCpf'
+                      ? 'border-red-500 ring-2 ring-red-200 bg-red-50/40 text-red-950 focus:border-red-600 focus:ring-red-300'
+                      : cpfCheck.exists
                       ? 'border-red-500 bg-red-50/30 text-red-950 focus:border-red-600 focus:ring-1 focus:ring-red-400'
                       : managerCpfValidation.isComplete
                       ? managerCpfValidation.isValid
@@ -2888,12 +2963,13 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               <div className="relative">
                 <span className="absolute left-3.5 top-2.5 text-emerald-600 material-symbols-outlined text-lg">chat</span>
                 <input 
+                  id="hotel_manager_whatsapp"
                   type="text" 
                   required
                   value={managerWhatsapp}
-                  onChange={(e) => setManagerWhatsapp(maskPhone(e.target.value))}
+                  onChange={(e) => { if (invalidField === 'managerWhatsapp') setInvalidField(null); setManagerWhatsapp(maskPhone(e.target.value)); }}
                   placeholder="(81) 99876-5432" 
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-semibold"
+                  className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-semibold ${errBorder('managerWhatsapp')}`}
                 />
               </div>
             </div>
@@ -2903,12 +2979,13 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                 E-mail Comercial do Responsável *
               </label>
               <input 
+                id="hotel_manager_email"
                 type="email" 
                 required
                 value={managerEmail}
-                onChange={(e) => setManagerEmail(e.target.value)}
+                onChange={(e) => { if (invalidField === 'managerEmail') setInvalidField(null); setManagerEmail(e.target.value); }}
                 placeholder="marcos.andrade@hotelmaster.com.br" 
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30"
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 ${errBorder('managerEmail')}`}
               />
             </div>
 
@@ -2959,14 +3036,17 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                 />
               </div>
               <input 
+                id="hotel_login_email"
                 type="email" 
                 required={!isEditing}
                 value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
+                onChange={(e) => { if (invalidField === 'loginEmail') setInvalidField(null); setLoginEmail(e.target.value); }}
                 placeholder={isEditing ? "Deixe em branco para manter o atual" : "admin@hotelmaster.com.br"} 
                 autoComplete="off"
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-xs md:text-sm focus:outline-none bg-slate-50/30 font-medium ${
-                  emailCheck.exists && (!isEditing || (hotelToEdit?.loginEmail && loginEmail.trim().toLowerCase() !== hotelToEdit.loginEmail.trim().toLowerCase()))
+                  invalidField === 'loginEmail'
+                    ? 'border-red-500 ring-2 ring-red-200 bg-red-50/40 text-red-950 focus:border-red-600 focus:ring-red-300'
+                    : emailCheck.exists && (!isEditing || (hotelToEdit?.loginEmail && loginEmail.trim().toLowerCase() !== hotelToEdit.loginEmail.trim().toLowerCase()))
                     ? 'border-red-500 bg-red-50/30 text-red-950 focus:border-red-600 focus:ring-1 focus:ring-red-400'
                     : emailCheck.checked && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail.trim())
                     ? 'border-emerald-500 bg-emerald-50/20 text-slate-900 focus:border-emerald-600'
@@ -2987,13 +3067,14 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </label>
               <div className="relative">
                 <input 
+                  id="hotel_password"
                   type={showPassword ? 'text' : 'password'}
                   required={!isEditing}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => { if (invalidField === 'password') setInvalidField(null); setPassword(e.target.value); }}
                   autoComplete="new-password"
                   placeholder={isEditing ? 'Deixe em branco para manter a mesma senha' : 'Mínimo 6 caracteres'}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono pr-10"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono pr-10 ${errBorder('password')}`}
                 />
                 <button 
                   type="button" 
@@ -3059,13 +3140,14 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </label>
               <div className="relative">
                 <input 
+                  id="hotel_confirm_password"
                   type={showPassword ? 'text' : 'password'}
                   required={!isEditing || Boolean(password.trim())}
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => { if (invalidField === 'confirmPassword') setInvalidField(null); setConfirmPassword(e.target.value); }}
                   autoComplete="new-password"
                   placeholder={isEditing ? 'Deixe em branco para manter' : 'Repita a senha digitada'}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono pr-10"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-slate-50/30 font-mono pr-10 ${errBorder('confirmPassword')}`}
                 />
                 <button 
                   type="button" 
@@ -3137,7 +3219,8 @@ export const FormHotel: React.FC<FormHotelProps> = ({
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 ${isAdminMasterUser() ? 'md:grid-cols-3' : 'md:grid-cols-1'} gap-4 md:gap-5`}>
+          {isAdminMasterUser() && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
@@ -3170,8 +3253,6 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </p>
             </div>
 
-            {isAdminMasterUser() && (
-              <>
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                     URL da API / Webhook Endpoint
@@ -3211,9 +3292,8 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                   </div>
                   <p className="text-[11px] text-slate-400 mt-1">Chave privada de segurança da API</p>
                 </div>
-              </>
-            )}
-          </div>
+              </div>
+          )}
         </div>
 
         {/* SEÇÃO 6: OBSERVAÇÕES & INFORMAÇÕES INTERNAS */}
