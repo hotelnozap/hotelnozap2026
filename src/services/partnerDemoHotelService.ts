@@ -17,6 +17,31 @@ export interface CriarHotelDemoParams {
 
 const LOCAL_STORAGE_DEMO_PREFIX = 'hotelnozap_partner_demo_';
 
+// Conjuntos padronizados com 5 fotos por categoria (cama, banheiro, TV, frigobar e ambiente)
+export const FOTOS_QUARTO_SOLTEIRO: string[] = [
+  'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&q=80&w=800', // Quarto solteiro
+  'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&q=80&w=800', // TV e bancada
+  'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&q=80&w=800', // Banheiro
+  'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&q=80&w=800', // Frigobar e apoio
+  'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&q=80&w=800'  // Cama e enxoval
+];
+
+export const FOTOS_QUARTO_CASAL: string[] = [
+  'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&q=80&w=800', // Cama de casal
+  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&q=80&w=800', // Suíte e Smart TV
+  'https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?auto=format&fit=crop&q=80&w=800', // Banheiro privativo
+  'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80&w=800', // Frigobar e lounge
+  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&q=80&w=800'  // Detalhe cama casal
+];
+
+export const FOTOS_QUARTO_TRIPLO: string[] = [
+  'https://images.unsplash.com/photo-1591088398332-8a7791972843?auto=format&fit=crop&q=80&w=800', // Quarto triplo família
+  'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&q=80&w=800', // Camas individuais
+  'https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&q=80&w=800', // Banheiro amplo
+  'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&q=80&w=800', // TV e frigobar
+  'https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&q=80&w=800'  // Ambiente família
+];
+
 export const QUARTOS_PADRAO_10_EXEMPLO = [
   // ==============================
   // 3 QUARTOS DE SOLTEIRO
@@ -31,8 +56,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 120.00,
     status: 'livre',
     observacoes: 'Quarto aconchegante com 1 cama de solteiro box, ar condicionado split, Wi-Fi 500MB, mesa de apoio e frigobar.',
-    foto_capa: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_SOLTEIRO[0],
+    fotos: [...FOTOS_QUARTO_SOLTEIRO],
     items: {
       categoria: 'Standard',
       tipoQuarto: 'Solteiro',
@@ -50,8 +75,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 145.00,
     status: 'livre',
     observacoes: 'Ideal para viagens corporativas. Cama de solteiro especial, bancada de trabalho ergonômica, ar silencioso e ducha pressurizada.',
-    foto_capa: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_SOLTEIRO[0],
+    fotos: [...FOTOS_QUARTO_SOLTEIRO],
     items: {
       categoria: 'Executivo',
       tipoQuarto: 'Solteiro',
@@ -69,8 +94,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 120.00,
     status: 'livre',
     observacoes: 'Quarto prático e confortável para viajantes solo. Roupa de cama premium, cortinas blackout e ambiente silencioso.',
-    foto_capa: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_SOLTEIRO[0],
+    fotos: [...FOTOS_QUARTO_SOLTEIRO],
     items: {
       categoria: 'Standard',
       tipoQuarto: 'Solteiro',
@@ -92,8 +117,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 180.00,
     status: 'livre',
     observacoes: 'Apartamento casal standard com cama queen, ar-condicionado split, Wi-Fi rápido e iluminação acolhedora.',
-    foto_capa: 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_CASAL[0],
+    fotos: [...FOTOS_QUARTO_CASAL],
     items: {
       categoria: 'Standard',
       tipoQuarto: 'Casal',
@@ -111,8 +136,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 240.00,
     status: 'livre',
     observacoes: 'Suíte charmosa com cama queen size, ar condicionado split, varanda privativa com vista e amenities especiais.',
-    foto_capa: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_CASAL[0],
+    fotos: [...FOTOS_QUARTO_CASAL],
     items: {
       categoria: 'Luxo',
       tipoQuarto: 'Casal',
@@ -130,8 +155,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 280.00,
     status: 'livre',
     observacoes: 'Suíte Casal Master com cama King Size, enxoval 300 fios, banheira de hidromassagem e iluminação cênica.',
-    foto_capa: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_CASAL[0],
+    fotos: [...FOTOS_QUARTO_CASAL],
     items: {
       categoria: 'Master',
       tipoQuarto: 'Casal',
@@ -149,8 +174,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 180.00,
     status: 'livre',
     observacoes: 'Quarto casal moderno, decorado em tons neutros, isolamento acústico e colchão com pillow top.',
-    foto_capa: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_CASAL[0],
+    fotos: [...FOTOS_QUARTO_CASAL],
     items: {
       categoria: 'Standard',
       tipoQuarto: 'Casal',
@@ -172,8 +197,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 290.00,
     status: 'livre',
     observacoes: 'Suíte Tripla Família composta por 1 cama de casal e 1 cama de solteiro. Amplo espaço, frigobar grande e guarda-roupa.',
-    foto_capa: 'https://images.unsplash.com/photo-1591088398332-8a7791972843?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1591088398332-8a7791972843?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_TRIPLO[0],
+    fotos: [...FOTOS_QUARTO_TRIPLO],
     items: {
       categoria: 'Família',
       tipoQuarto: 'Triplo',
@@ -191,8 +216,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 270.00,
     status: 'livre',
     observacoes: 'Apartamento Triplo com 3 camas individuais de solteiro. Excelente opção para grupos, amigos ou viagens corporativas.',
-    foto_capa: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_TRIPLO[0],
+    fotos: [...FOTOS_QUARTO_TRIPLO],
     items: {
       categoria: 'Standard',
       tipoQuarto: 'Triplo',
@@ -210,8 +235,8 @@ export const QUARTOS_PADRAO_10_EXEMPLO = [
     valor_diaria: 320.00,
     status: 'livre',
     observacoes: 'Suíte Tripla Superior com 1 cama Queen e 1 de solteiro, vista panorâmica da cidade, varanda e acabamento refinado.',
-    foto_capa: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&q=80&w=800',
-    fotos: ['https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&q=80&w=800'],
+    foto_capa: FOTOS_QUARTO_TRIPLO[0],
+    fotos: [...FOTOS_QUARTO_TRIPLO],
     items: {
       categoria: 'Superior',
       tipoQuarto: 'Triplo',
@@ -243,10 +268,33 @@ export async function cadastrar10QuartosPadrao(hotelId: string): Promise<boolean
       active: q.active
     }));
 
-    const { error: errQuartos } = await supabase.from('quartos').insert(rowsToInsert);
-    if (errQuartos) {
-      console.warn('[cadastrar10QuartosPadrao] Tentando fallback simplificado:', errQuartos.message);
-      const simplified = rowsToInsert.map(r => ({
+    let workingRooms: Record<string, any>[] = rowsToInsert.map(r => ({ ...r }));
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const { error: errQuartos } = await supabase.from('quartos').insert(workingRooms);
+      if (!errQuartos) break;
+      const errCode = (errQuartos as any).code || '';
+      const errMsg = errQuartos.message || '';
+      if (
+        errCode === 'PGRST204' ||
+        errCode === '42703' ||
+        /Could not find the '([^']+)' column/i.test(errMsg) ||
+        /column "?([^"\s.]+)"? .* does not exist/i.test(errMsg)
+      ) {
+        const match =
+          errMsg.match(/Could not find the '([^']+)' column/i) ||
+          errMsg.match(/column "?([^"\s.]+)"? .* does not exist/i);
+        const missingCol = match?.[1];
+        if (missingCol) {
+          workingRooms = workingRooms.map(r => {
+            const copy = { ...r };
+            delete copy[missingCol];
+            return copy;
+          });
+          continue;
+        }
+      }
+      console.warn('[cadastrar10QuartosPadrao] Tentando fallback preservando fotos:', errMsg);
+      const simplified = workingRooms.map(r => ({
         hotel_id: r.hotel_id,
         numero: r.numero,
         tipo: r.tipo,
@@ -254,9 +302,11 @@ export async function cadastrar10QuartosPadrao(hotelId: string): Promise<boolean
         status: r.status,
         capacidade: r.capacidade,
         valor_diaria: r.valor_diaria,
-        observacoes: r.observacoes
+        observacoes: r.observacoes,
+        fotos: r.fotos
       }));
       await supabase.from('quartos').insert(simplified);
+      break;
     }
 
     // Cache local de quartos

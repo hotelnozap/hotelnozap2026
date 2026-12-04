@@ -215,12 +215,34 @@ export default async function handler(req, res) {
 
       const createdHotel = insertRes.data;
 
-      // Cadastra quartos padrão via service role caso enviados
+      // Cadastra quartos padrão via service role caso enviados (removendo apenas colunas ausentes, preservando fotos)
       if (Array.isArray(body?.defaultRooms) && body.defaultRooms.length > 0) {
-        const roomsToInsert = body.defaultRooms.map((q) => ({ ...q, hotel_id: createdHotel.id }));
-        const { error: roomErr } = await supabaseAdmin.from('quartos').insert(roomsToInsert);
-        if (roomErr) {
-          const simplified = roomsToInsert.map((r) => ({
+        let workingRooms = body.defaultRooms.map((q) => ({ ...q, hotel_id: createdHotel.id }));
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const { error: roomErr } = await supabaseAdmin.from('quartos').insert(workingRooms);
+          if (!roomErr) break;
+          const rCode = roomErr.code || '';
+          const rMsg = roomErr.message || '';
+          if (
+            rCode === 'PGRST204' ||
+            rCode === '42703' ||
+            /Could not find the '([^']+)' column/i.test(rMsg) ||
+            /column "?([^"\s.]+)"? .* does not exist/i.test(rMsg)
+          ) {
+            const match =
+              rMsg.match(/Could not find the '([^']+)' column/i) ||
+              rMsg.match(/column "?([^"\s.]+)"? .* does not exist/i);
+            const missingCol = match?.[1];
+            if (missingCol) {
+              workingRooms = workingRooms.map((r) => {
+                const copy = { ...r };
+                delete copy[missingCol];
+                return copy;
+              });
+              continue;
+            }
+          }
+          const simplified = workingRooms.map((r) => ({
             hotel_id: r.hotel_id,
             numero: r.numero,
             tipo: r.tipo,
@@ -228,9 +250,11 @@ export default async function handler(req, res) {
             status: r.status,
             capacidade: r.capacidade,
             valor_diaria: r.valor_diaria,
-            observacoes: r.observacoes
+            observacoes: r.observacoes,
+            fotos: r.fotos
           }));
           await supabaseAdmin.from('quartos').insert(simplified);
+          break;
         }
       }
 
