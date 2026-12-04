@@ -1,6 +1,7 @@
 import { getSafeHotelImageUrl } from '../utils/hotelImageHelper';
 import React, { useState, useEffect } from 'react';
 import { PublicHotel, isHotelMoradaDaLua } from './CatalogoHoteis';
+import { FOTOS_QUARTO_SOLTEIRO, FOTOS_QUARTO_CASAL, FOTOS_QUARTO_TRIPLO } from '../services/partnerDemoHotelService';
 import { hoteisService, quartosService, tiposQuartosService, currentHotelService, comodidadesService, ComodidadeCategoria } from '../services/supabaseService';
 import { supabase } from '../lib/supabase';
 import { webhookN8nService } from '../services/webhookN8nService';
@@ -623,15 +624,27 @@ export const PaginaHotel: React.FC<PaginaHotelProps> = ({
       let mappedQuartos: QuartoCadastrado[] = [];
 
       if (dbQuartos && dbQuartos.length > 0) {
+        const isDemoHotel = isHotelMoradaDaLua(targetHotel);
         mappedQuartos = dbQuartos.map((q, idx) => {
-          const roomPhotos = (Array.isArray(q.photos) && q.photos.length > 0
+          let roomPhotos = (Array.isArray(q.photos) && q.photos.length > 0
             ? q.photos
             : (q.fotoCapa ? [q.fotoCapa] : []).concat(q.imageUrl ? [q.imageUrl] : []))
-            .filter((p: string) => p && !p.startsWith('blob:') && !p.includes('images.unsplash.com') && p !== targetHotel?.imageUrl);
+            .filter((p: string) => p && !p.startsWith('blob:') && p !== targetHotel?.imageUrl);
 
-          const hasRealPhoto = roomPhotos.length > 0 || (q.fotoCapa && !q.fotoCapa.includes('images.unsplash.com') && q.fotoCapa !== targetHotel?.imageUrl);
-          const chosenImage = hasRealPhoto 
-            ? (roomPhotos[0] || q.fotoCapa || (q.imageUrl && !q.imageUrl.includes('images.unsplash.com') && q.imageUrl !== targetHotel?.imageUrl ? q.imageUrl : '') || '')
+          if (isDemoHotel && roomPhotos.length === 0) {
+            const tipoStr = `${q.type || ''} ${q.tipo || ''} ${q.category || ''} ${q.categoria || ''}`.toLowerCase();
+            if (tipoStr.includes('solteiro')) {
+              roomPhotos = [...FOTOS_QUARTO_SOLTEIRO];
+            } else if (tipoStr.includes('triplo') || tipoStr.includes('família') || tipoStr.includes('familia')) {
+              roomPhotos = [...FOTOS_QUARTO_TRIPLO];
+            } else {
+              roomPhotos = [...FOTOS_QUARTO_CASAL];
+            }
+          }
+
+          const hasRealPhoto = roomPhotos.length > 0 || (q.fotoCapa && q.fotoCapa !== targetHotel?.imageUrl);
+          const chosenImage = hasRealPhoto
+            ? (roomPhotos[0] || q.fotoCapa || (q.imageUrl && q.imageUrl !== targetHotel?.imageUrl ? q.imageUrl : '') || '')
             : '';
 
           const roomNum = String(q.number || q.numero || `${101 + idx}`);
