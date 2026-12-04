@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { caixaService, CaixaMovimentacao, CaixaTurnoStatus } from '../services/caixaService';
+import { currentHotelService } from '../services/supabaseService';
 import { supabase } from '../lib/supabase';
 export type { CaixaMovimentacao, CaixaTurnoStatus };
 
@@ -10,14 +11,15 @@ export interface ControleCaixaProps {
 }
 
 export const ControleCaixa: React.FC<ControleCaixaProps> = ({ onNavigateToDashboard, onNavigateToContasPagar, onNavigateToContasReceber }) => {
-  const [movimentacoes, setMovimentacoes] = useState<CaixaMovimentacao[]>(() => caixaService.getMovimentacoes());
+  const activeHotelId = currentHotelService.getCurrentHotel()?.id;
+  const [movimentacoes, setMovimentacoes] = useState<CaixaMovimentacao[]>(() => caixaService.getMovimentacoes(activeHotelId));
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'entrada' | 'saida'>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('turn_now');
 
   // Status de Turno / Caixa Aberto vs Fechado
-  const [caixaStatus, setCaixaStatus] = useState<CaixaTurnoStatus>(() => caixaService.getCaixaStatus());
+  const [caixaStatus, setCaixaStatus] = useState<CaixaTurnoStatus>(() => caixaService.getCaixaStatus(activeHotelId));
   const isCaixaAberto = caixaStatus.aberto;
 
   // Modals
@@ -121,17 +123,21 @@ export const ControleCaixa: React.FC<ControleCaixaProps> = ({ onNavigateToDashbo
   }, []);
 
   useEffect(() => {
+    const getHotelId = () => currentHotelService.getCurrentHotel()?.id;
     const handleAtualizacao = () => {
-      setMovimentacoes(caixaService.getMovimentacoes());
+      const hId = getHotelId();
+      setMovimentacoes(caixaService.getMovimentacoes(hId));
+      setCaixaStatus(caixaService.getCaixaStatus(hId));
     };
 
+    const initialHotelId = getHotelId();
     // 1. Carrega do banco no início e atualiza a listagem
-    caixaService.carregarMovimentacoesDoBanco().then(data => {
+    caixaService.carregarMovimentacoesDoBanco(initialHotelId).then(data => {
       setMovimentacoes(data);
     });
 
     // 2. Sincroniza reservas concluídas do banco com o caixa automaticamente ao abrir
-    caixaService.sincronizarReservasConcluidasComCaixa().then(() => {
+    caixaService.sincronizarReservasConcluidasComCaixa(initialHotelId).then(() => {
       handleAtualizacao();
     });
 
@@ -139,16 +145,19 @@ export const ControleCaixa: React.FC<ControleCaixaProps> = ({ onNavigateToDashbo
     const channel = supabase
       .channel('caixa_realtime_changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'caixa_movimentacoes' }, () => {
-        caixaService.carregarMovimentacoesDoBanco().then(data => {
+        caixaService.carregarMovimentacoesDoBanco(getHotelId()).then(data => {
           setMovimentacoes(data);
         });
       })
       .subscribe();
 
     const handleReservaModificada = (e: any) => {
+      const hId = getHotelId();
       const reserva = e?.detail;
       if (reserva && reserva.status && reserva.status.toLowerCase().includes('concl')) {
-        caixaService.registrarReservaConcluida(reserva);
+        if (!hId || !reserva.hotel_id || reserva.hotel_id === hId) {
+          caixaService.registrarReservaConcluida(reserva, hId);
+        }
       }
       handleAtualizacao();
     };

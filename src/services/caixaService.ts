@@ -49,26 +49,29 @@ function generateUUID(): string {
   });
 }
 
+const LEGACY_DEFAULT_HOTEL_ID = '11111111-1111-1111-1111-111111111111';
+
 export const caixaService = {
-  _getStorageKey(hotelId?: string): string {
-    let hId = hotelId;
+  _resolveHotelId(hotelId?: string): string | null {
+    if (hotelId && hotelId !== 'default') return hotelId;
     if (typeof window !== 'undefined') {
       try {
-        const savedV1 = localStorage.getItem('hotelnozap_current_hotel_v1');
-        if (savedV1) {
-          const parsed = JSON.parse(savedV1);
-          if (parsed?.id) hId = hId || parsed.id;
-        }
-        const saved = localStorage.getItem('hotelnozap_active_hotel');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed?.id) hId = hId || parsed.id;
+        for (const key of ['hotelnozap_current_hotel', 'hotelnozap_current_hotel_v1', 'hotelnozap_active_hotel']) {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.id && parsed.id !== 'default') return String(parsed.id);
+          }
         }
       } catch {}
-      if (!hId) {
-        hId = localStorage.getItem('hotelnozap_current_hotel_id') || 'default';
-      }
+      const directId = localStorage.getItem('hotelnozap_current_hotel_id');
+      if (directId && directId !== 'default') return directId;
     }
+    return null;
+  },
+
+  _getStorageKey(hotelId?: string): string {
+    const hId = this._resolveHotelId(hotelId);
     return `${STORAGE_KEY_PREFIX}${hId || 'default'}`;
   },
 
@@ -101,10 +104,13 @@ export const caixaService = {
   getMovimentacoes(hotelId?: string): CaixaMovimentacao[] {
     try {
       if (typeof window === 'undefined') return [];
-      const specificKey = this._getStorageKey(hotelId);
+      const resolvedId = this._resolveHotelId(hotelId);
+      if (!resolvedId) return [];
+      const specificKey = this._getStorageKey(resolvedId);
       const savedSpecific = localStorage.getItem(specificKey);
       const mapa = new Map<string, CaixaMovimentacao>();
       const excluidos = this.getExcluidosIds();
+      const allowNullHotel = resolvedId === LEGACY_DEFAULT_HOTEL_ID;
 
       if (savedSpecific) {
         try {
@@ -112,7 +118,7 @@ export const caixaService = {
           if (Array.isArray(parsed)) {
             parsed.forEach((m: CaixaMovimentacao) => {
               if (m.id && !excluidos.has(m.id) && (!m.reservaId || !excluidos.has(m.reservaId))) {
-                if (!hotelId || !m.hotelId || m.hotelId === hotelId) {
+                if (m.hotelId === resolvedId || (!m.hotelId && allowNullHotel)) {
                   mapa.set(m.id, m);
                 }
               }
@@ -120,29 +126,6 @@ export const caixaService = {
           }
         } catch {}
       }
-
-      // Procura com isolamento de tenant em chaves legadas se hotelId for compatível
-      try {
-        const allKeys = Object.keys(localStorage).filter(k => k.startsWith(STORAGE_KEY_PREFIX));
-        for (const k of allKeys) {
-          if (hotelId && hotelId !== 'default' && k !== specificKey && k !== `${STORAGE_KEY_PREFIX}default`) {
-            continue;
-          }
-          const raw = localStorage.getItem(k);
-          if (raw) {
-            const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) {
-              arr.forEach((m: CaixaMovimentacao) => {
-                if (m.id && !mapa.has(m.id) && !excluidos.has(m.id) && (!m.reservaId || !excluidos.has(m.reservaId))) {
-                  if (!hotelId || m.hotelId === hotelId) {
-                    mapa.set(m.id, m);
-                  }
-                }
-              });
-            }
-          }
-        }
-      } catch {}
 
       const merged = Array.from(mapa.values());
       // Ordena decrescente por ID timestamp ou data
@@ -162,14 +145,21 @@ export const caixaService = {
 
   async carregarMovimentacoesDoBanco(hotelId?: string): Promise<CaixaMovimentacao[]> {
     try {
+      const resolvedId = this._resolveHotelId(hotelId);
+      if (!resolvedId || !isValidUUID(resolvedId)) {
+        return this.getMovimentacoes(resolvedId || undefined);
+      }
+
       let query = supabase
         .from('caixa_movimentacoes')
         .select('*')
         .eq('excluido', false)
         .order('criado_em', { ascending: false });
 
-      if (hotelId && hotelId !== 'default' && isValidUUID(hotelId)) {
-        query = query.or(`hotel_id.eq.${hotelId},hotel_id.is.null`);
+      if (resolvedId === LEGACY_DEFAULT_HOTEL_ID) {
+        query = query.or(`hotel_id.eq.${resolvedId},hotel_id.is.null`);
+      } else {
+        query = query.eq('hotel_id', resolvedId);
       }
 
       const { data, error } = await query;
@@ -514,19 +504,32 @@ export const caixaService = {
         }
       } catch {}
 
-      const locais = this.getMovimentacoes(hotelId);
+      const resolvedId = this._resolveHotelId(hotelId);
+      if (!resolvedId || !isValidUUID(resolvedId)) {
+        return 0;
+      }
+
+      const locais = this.getMovimentacoes(resolvedId);
       locais.forEach(m => {
         if (m.reservaId) existingReservaIds.add(m.reservaId);
       });
 
-      // Busca apenas reservas concluídas (hospedagem completa)
-      const { data, error } = await supabase
+      // Busca apenas reservas concluídas pertencentes estritamente ao hotel ativo
+      let resQuery = supabase
         .from('reservas')
         .select('*')
         .ilike('status', '%concl%');
 
+      if (resolvedId === LEGACY_DEFAULT_HOTEL_ID) {
+        resQuery = resQuery.or(`hotel_id.eq.${resolvedId},hotel_id.is.null`);
+      } else {
+        resQuery = resQuery.eq('hotel_id', resolvedId);
+      }
+
+      const { data, error } = await resQuery;
+
       if (error || !data || data.length === 0) {
-        await this.carregarMovimentacoesDoBanco(hotelId);
+        await this.carregarMovimentacoesDoBanco(resolvedId);
         return 0;
       }
 
@@ -537,16 +540,16 @@ export const caixaService = {
         if (excluidos.has(res.id)) continue;
         // Se já foi lançada no caixa, não reinserir
         if (existingReservaIds.has(res.id)) continue;
-        if (hotelId && res.hotel_id && res.hotel_id !== hotelId) continue;
+        if (resolvedId !== LEGACY_DEFAULT_HOTEL_ID && res.hotel_id !== resolvedId) continue;
 
-        const mov = this.registrarReservaConcluida(res, hotelId);
+        const mov = this.registrarReservaConcluida(res, resolvedId);
         if (mov) {
           sincronizadas++;
           existingReservaIds.add(res.id);
         }
       }
 
-      await this.carregarMovimentacoesDoBanco(hotelId);
+      await this.carregarMovimentacoesDoBanco(resolvedId);
       return sincronizadas;
     } catch (err) {
       console.warn('Erro ao sincronizar reservas concluídas com o caixa:', err);

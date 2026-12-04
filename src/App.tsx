@@ -819,9 +819,7 @@ export const App: React.FC = () => {
 
     switch (ambiente) {
       case 'hotel':
-        if (isMasterAdminCurrent || (!isParceiroCurrent && !roleLowerCurrent.includes('hospede')) || userCadastros.temHotel) {
-          setActiveTab('dashboard');
-        } else if (isParceiroCurrent) {
+        if (isParceiroCurrent) {
           const demoObj = partnerDemoInfo?.full || (() => {
             try {
               const cur = currentHotelService.getCurrentHotel();
@@ -836,7 +834,7 @@ export const App: React.FC = () => {
             const freshActive: HotelAtivo = {
               id: demoObj.id,
               name: demoObj.name,
-              category: demoObj.category || 'Pousada',
+              category: demoObj.category || 'Hotel Urbano',
               cityUf: demoObj.cityUf || `${demoObj.city || ''} - ${demoObj.uf || ''}`,
               cnpj: demoObj.cnpj || '',
               status: demoObj.status || 'ativo',
@@ -852,8 +850,10 @@ export const App: React.FC = () => {
             localStorage.setItem('hotelnozap_active_tab', 'dashboard');
             setActiveTab('dashboard');
           } else {
-            alert('Você ainda não cadastrou seu Hotel Demo. No Portal do Parceiro, clique em "Cadastrar Meu Hotel Demo" no topo.');
+            alert('Você ainda não cadastrou seu Hotel Demo. No Portal do Parceiro, clique em "Cadastrar Meu Hotel" no topo.');
           }
+        } else if (isMasterAdminCurrent || !roleLowerCurrent.includes('hospede') || userCadastros.temHotel) {
+          setActiveTab('dashboard');
         } else {
           alert('Acesso restrito: seu perfil não possui hotel cadastrado.');
         }
