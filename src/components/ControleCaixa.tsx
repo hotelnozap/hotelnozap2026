@@ -33,7 +33,7 @@ export const ControleCaixa: React.FC<ControleCaixaProps> = ({ onNavigateToDashbo
   const [isAbrirCaixaModalOpen, setIsAbrirCaixaModalOpen] = useState(false);
 
   // Abertura de Caixa state
-  const [fundoTrocoAbertura, setFundoTrocoAbertura] = useState<string>('350.00');
+  const [fundoTrocoAbertura, setFundoTrocoAbertura] = useState<string>('0.00');
   const [turnoAbertura, setTurnoAbertura] = useState<string>('Turno Manhã (07:00 - 15:00)');
   const [obsAbertura, setObsAbertura] = useState('');
 

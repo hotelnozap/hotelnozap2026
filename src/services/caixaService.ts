@@ -645,14 +645,14 @@ export const caixaService = {
 
   getCaixaStatus(hotelId?: string): CaixaTurnoStatus {
     try {
-      if (typeof window === 'undefined') return { aberto: true, turnoNome: 'Turno Manhã (07:00 - 15:00)', saldoInicial: 350 };
+      if (typeof window === 'undefined') return { aberto: false, turnoNome: 'Turno Manhã (07:00 - 15:00)', saldoInicial: 0 };
       const specificKey = `hotelnozap_caixa_status_${this._getStorageKey(hotelId)}`;
       const saved = localStorage.getItem(specificKey);
       if (saved) {
         return JSON.parse(saved);
       }
     } catch {}
-    return { aberto: true, turnoNome: 'Turno Manhã (07:00 - 15:00)', saldoInicial: 350 };
+    return { aberto: false, turnoNome: 'Turno Manhã (07:00 - 15:00)', saldoInicial: 0 };
   },
 
   salvarCaixaStatus(status: CaixaTurnoStatus, hotelId?: string): void {
