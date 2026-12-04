@@ -111,10 +111,12 @@ export const findCityBySlug = (slug: string, hotels: PublicHotel[]): string | nu
 
 // Identifica se um hotel é Hotel Demo de Parceiro (oculta do showroom público)
 // Obs: Hotel Morada da Lua liberado para exibição pública na vitrine
-export const isHotelMoradaDaLua = (h: { id?: string; name?: string; link?: string; is_demo?: boolean; isDemo?: boolean; notes?: string } | null | undefined): boolean => {
+export const isHotelMoradaDaLua = (h: { id?: string; name?: string; link?: string; is_demo?: boolean; isDemo?: boolean; notes?: string; plan?: string; plano?: string } | null | undefined): boolean => {
   if (!h) return false;
   if ((h as any).is_demo === true || (h as any).isDemo === true) return true;
   if ((h.notes || '').includes('[DEMO_PARCEIRO')) return true;
+  const plan = ((h as any).plan || (h as any).plano || '').toLowerCase();
+  if (plan.includes('parceiro')) return true;
   const name = (h.name || '').toLowerCase();
   if (name.includes('[demo]') || name.includes('(demo)')) return true;
   return false;

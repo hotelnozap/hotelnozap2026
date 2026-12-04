@@ -2612,54 +2612,77 @@ export const FormHotel: React.FC<FormHotelProps> = ({
               </p>
             </div>
 
-            {/* Campo 3: Parceiro / Indicador */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm text-amber-600">handshake</span>
-                <span>Parceiro / Indicador</span>
-              </label>
-
-              {/* Se veio de link de parceiro: exibe info travada, sem possibilidade de troca */}
-              {preselectedPartner ? (
+            {/* Campo 3: Parceiro / Indicador (oculto para o próprio parceiro, pois seu hotel é apenas para demonstração) */}
+            {isParceiroUser() && !isAdminMasterUser() ? (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm text-emerald-700">storefront</span>
+                  <span>Finalidade do Cadastro</span>
+                </label>
                 <div className="flex items-center gap-3 px-3.5 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl">
-                  <span className="material-symbols-outlined text-emerald-700 text-base">lock</span>
+                  <span className="material-symbols-outlined text-emerald-700 text-base shrink-0">verified_user</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-extrabold text-emerald-950 truncate">
-                      ★ {preselectedPartner.name}
+                      Hotel Demonstração do Parceiro
                     </p>
-                    <p className="text-[11px] text-emerald-700 font-mono truncate">
-                      Cupom: {preselectedPartner.coupon} • {preselectedPartner.commission}
+                    <p className="text-[10px] text-emerald-700 font-medium truncate">
+                      Uso para apresentações • Sem comissão e fora da vitrine pública
                     </p>
                   </div>
-                  <span className="shrink-0 bg-emerald-700 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    Indicação Ativa
-                  </span>
-                  <input type="hidden" value={preselectedPartner.id || preselectedPartner.coupon} />
                 </div>
-              ) : (
-                /* Sem link de parceiro: select com Hotel no Zap como padrão fixo sem escolha de "Sem indicação" */
-                <select
-                  value={partnerRef}
-                  onChange={(e) => setPartnerRef(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-white font-medium cursor-pointer shadow-xs"
-                >
-                  <option value="HOTELNOZAP">🏨 Hotel no Zap (Padrão — Sem Indicador Externo)</option>
-                  {partnersList
-                    .filter(p => (p.coupon || '').toUpperCase() !== 'HOTELNOZAP')
-                    .map((p) => (
-                      <option key={p.id} value={p.id || p.coupon}>
-                        ★ {p.name} {p.coupon ? `(Cupom: ${p.coupon})` : ''} {p.commission ? `• ${p.commission}` : ''}
-                      </option>
-                    ))}
-                </select>
-              )}
+                <p className="text-[11px] text-slate-500">
+                  Vinculado automaticamente à sua conta de parceiro.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm text-amber-600">handshake</span>
+                  <span>Parceiro / Indicador</span>
+                </label>
 
-              <p className="text-[11px] text-slate-500">
-                {preselectedPartner
-                  ? 'Parceiro vinculado automaticamente via link de indicação — não pode ser alterado.'
-                  : 'Por padrão, hotéis sem indicação externa ficam vinculados ao Hotel no Zap.'}
-              </p>
-            </div>
+                {/* Se veio de link de parceiro: exibe info travada, sem possibilidade de troca */}
+                {preselectedPartner ? (
+                  <div className="flex items-center gap-3 px-3.5 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl">
+                    <span className="material-symbols-outlined text-emerald-700 text-base">lock</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-extrabold text-emerald-950 truncate">
+                        ★ {preselectedPartner.name}
+                      </p>
+                      <p className="text-[11px] text-emerald-700 font-mono truncate">
+                        Cupom: {preselectedPartner.coupon} • {preselectedPartner.commission}
+                      </p>
+                    </div>
+                    <span className="shrink-0 bg-emerald-700 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      Indicação Ativa
+                    </span>
+                    <input type="hidden" value={preselectedPartner.id || preselectedPartner.coupon} />
+                  </div>
+                ) : (
+                  /* Sem link de parceiro: select com Hotel no Zap como padrão fixo sem escolha de "Sem indicação" */
+                  <select
+                    value={partnerRef}
+                    onChange={(e) => setPartnerRef(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:text-sm focus:outline-none focus:border-[#003400] bg-white font-medium cursor-pointer shadow-xs"
+                  >
+                    <option value="HOTELNOZAP">🏨 Hotel no Zap (Padrão — Sem Indicador Externo)</option>
+                    {partnersList
+                      .filter(p => (p.coupon || '').toUpperCase() !== 'HOTELNOZAP')
+                      .map((p) => (
+                        <option key={p.id} value={p.id || p.coupon}>
+                          ★ {p.name} {p.coupon ? `(Cupom: ${p.coupon})` : ''} {p.commission ? `• ${p.commission}` : ''}
+                        </option>
+                      ))}
+                  </select>
+                )}
+
+                <p className="text-[11px] text-slate-500">
+                  {preselectedPartner
+                    ? 'Parceiro vinculado automaticamente via link de indicação — não pode ser alterado.'
+                    : 'Por padrão, hotéis sem indicação externa ficam vinculados ao Hotel no Zap.'}
+                </p>
+              </div>
+            )}
 
           </div>
         </div>

@@ -79,7 +79,7 @@ export default async function handler(req, res) {
 
       const { data: dbHoteis } = await supabaseAdmin
         .from('hoteis')
-        .select('id, nome, cidade, link, criado_em')
+        .select('id, nome, cidade, link, criado_em, plano, observacoes')
         .order('nome', { ascending: true })
         .limit(2000);
 
@@ -87,6 +87,11 @@ export default async function handler(req, res) {
         const seenSlugs = new Set();
 
         dbHoteis.forEach(h => {
+          const isDemoParceiro =
+            (h.observacoes || '').includes('[DEMO_PARCEIRO') ||
+            (h.plano || '').toLowerCase().includes('parceiro');
+          if (isDemoParceiro) return;
+
           let slug = '';
           if (h.link && h.link.includes('/hoteis/')) {
             slug = h.link.split('/hoteis/')[1].split('?')[0].replace(/\/+$/, '');
