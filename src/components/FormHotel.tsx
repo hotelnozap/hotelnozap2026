@@ -189,7 +189,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
   };
 
   const [cnpj, setCnpj] = useState(hotelToEdit?.cnpj || '');
-  const [category, setCategory] = useState(hotelToEdit?.category || 'Pousada');
+  const [category, setCategory] = useState(hotelToEdit?.category || 'Hotel Urbano');
   const [categoriasList, setCategoriasList] = useState<CategoriaHotelData[]>(() =>
     categoriasHoteisService.getLocalCategorias().filter(c => c.status === 'ativo')
   );
@@ -899,7 +899,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
           setNomeFantasia(defaultHotelName);
           setRazaoSocial(`${defaultHotelName} LTDA`);
           setCnpj('');
-          setCategory('Pousada');
+          setCategory('Hotel Urbano');
           setStars('4');
           setCapacity(10);
           setPhone(partnerPhone);
@@ -939,7 +939,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
         setNomeFantasia('');
         setRazaoSocial('');
         setCnpj('');
-        setCategory('Pousada Boutique / Charme');
+        setCategory('Hotel Urbano');
         setStars('4');
         setCapacity('');
         setPhone('');
@@ -1208,6 +1208,10 @@ export const FormHotel: React.FC<FormHotelProps> = ({
       }
       if (!isEditing && !confirmPassword.trim()) {
         focusInvalidField('confirmPassword', 'hotel_confirm_password', 'Preencha o campo obrigatório: Repetir Senha.');
+        return;
+      }
+      if (!agenteIa.trim()) {
+        focusInvalidField('agenteIa', 'hotel_agente_ia', 'Preencha o campo obrigatório: Nome do Agente IA.');
         return;
       }
 
@@ -3191,7 +3195,7 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <label className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider" htmlFor="hotel_agente_ia">
-                      Nome do Agente IA
+                      Nome do Agente IA <span className="text-red-600">*</span>
                     </label>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">
                       Exclusivo deste Hotel
@@ -3208,13 +3212,14 @@ export const FormHotel: React.FC<FormHotelProps> = ({
                   <input 
                     id="hotel_agente_ia"
                     type="text" 
+                    required
                     value={agenteIa}
-                    onChange={(e) => setAgenteIa(e.target.value)}
+                    onChange={(e) => { if (invalidField === 'agenteIa') setInvalidField(null); setAgenteIa(e.target.value); }}
                     placeholder="Ex: Sofia"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-emerald-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#003400] focus:border-[#003400] bg-white font-bold text-slate-900 shadow-xs placeholder-slate-400"
+                    className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-emerald-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#003400] focus:border-[#003400] bg-white font-bold text-slate-900 shadow-xs placeholder-slate-400 ${errBorder('agenteIa')}`}
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1 text-right">Personalize o nome ou deixe em branco</p>
+                <p className="text-[10px] text-slate-500 mt-1 text-right">Campo obrigatório — personalize o nome do agente</p>
               </div>
             </div>
           </div>
