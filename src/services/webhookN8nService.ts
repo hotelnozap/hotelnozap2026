@@ -885,5 +885,111 @@ export const webhookN8nService = {
    */
   async testarWebhookAtendimento(hotelCustom?: any): Promise<{ success: boolean; message: string; payload?: any }> {
     return { success: false, message: 'Atendimento automático desativado.' };
+  },
+
+  /**
+   * Notifica o administrador (5565996055823) via n8n quando houver novo cadastro de:
+   * - novo_hotel
+   * - novo_parceiro
+   * - novo_hotel_parceiro
+   */
+  async dispararNotificacaoCadastroAdmin(params: {
+    tipo: 'novo_hotel' | 'novo_parceiro' | 'novo_hotel_parceiro';
+    hotel?: {
+      id?: string | null;
+      nome?: string;
+      cidade?: string;
+      uf?: string;
+      plano?: string;
+      responsavel?: string;
+      whatsapp?: string;
+      link?: string;
+    };
+    parceiro?: {
+      id?: string | null;
+      nome?: string;
+      cidade?: string;
+      uf?: string;
+      whatsapp?: string;
+      email?: string;
+      codigo?: string;
+    };
+  }): Promise<{ success: boolean; error?: string }> {
+    try {
+      const destino = '5565996055823';
+      const agora = new Date();
+      const dataHora = agora.toLocaleString('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      const chaveDedup = `${params.tipo}_${params.hotel?.id || params.parceiro?.id || params.hotel?.nome || params.parceiro?.nome || ''}`;
+      const ultimo = cacheUltimosEnvios.get(chaveDedup);
+      if (ultimo && Date.now() - ultimo < 5000) {
+        return { success: true };
+      }
+      cacheUltimosEnvios.set(chaveDedup, Date.now());
+
+      const h = params.hotel || {};
+      const p = params.parceiro || {};
+      const linkHotel = h.link ? montarLinkPublicoHotel({ link: h.link, name: h.nome }) : montarLinkPublicoHotel({ name: h.nome });
+      const zapHotel = formatarTelefoneVisual(h.whatsapp) || h.whatsapp || 'Não informado';
+      const zapParceiro = formatarTelefoneVisual(p.whatsapp) || p.whatsapp || 'Não informado';
+
+      let mensagemWhatsapp = '';
+      if (params.tipo === 'novo_hotel') {
+        mensagemWhatsapp =
+          `🏨 *NOVO HOTEL CADASTRADO*\n\n` +
+          `*Hotel:* ${h.nome || 'Sem nome'}\n` +
+          `*Cidade:* ${h.cidade || '-'}/${h.uf || '-'}\n` +
+          `*Plano:* ${h.plano || 'Não informado'}\n` +
+          `*Responsável:* ${h.responsavel || 'Recepção / Gerência'}\n` +
+          `*WhatsApp:* ${zapHotel}\n` +
+          `*Link:* ${linkHotel}\n` +
+          `*Data:* ${dataHora}`;
+      } else if (params.tipo === 'novo_parceiro') {
+        mensagemWhatsapp =
+          `🤝 *NOVO PARCEIRO CADASTRADO*\n\n` +
+          `*Nome:* ${p.nome || 'Sem nome'}\n` +
+          `*Cidade:* ${p.cidade || '-'}/${p.uf || '-'}\n` +
+          `*WhatsApp:* ${zapParceiro}\n` +
+          `*E-mail:* ${p.email || 'Não informado'}\n` +
+          `*Código/Link:* ${p.codigo || p.id || '-'}\n` +
+          `*Data:* ${dataHora}`;
+      } else {
+        mensagemWhatsapp =
+          `🚀 *NOVO HOTEL VIA PARCEIRO*\n\n` +
+          `*Hotel:* ${h.nome || 'Sem nome'} (${h.cidade || '-'}/${h.uf || '-'})\n` +
+          `*Plano:* ${h.plano || 'Não informado'}\n` +
+          `*WhatsApp Hotel:* ${zapHotel}\n` +
+          `*Indicado por:* ${p.nome || p.codigo || 'Parceiro'}${p.codigo ? ` (${p.codigo})` : ''}\n` +
+          `*WhatsApp Parceiro:* ${zapParceiro}\n` +
+          `*Data:* ${dataHora}`;
+      }
+
+      const resp = await fetch('https://portaln8n.hotelnozap.com.br/webhook/notificacoes-cadastros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          evento: params.tipo,
+          destino_whatsapp: destino,
+          mensagem_whatsapp: mensagemWhatsapp,
+          data_hora: dataHora,
+          hotel: h,
+          parceiro: p
+        })
+      });
+
+      if (!resp.ok) {
+        return { success: false, error: `HTTP ${resp.status}` };
+      }
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Erro ao enviar notificação n8n' };
+    }
   }
 };

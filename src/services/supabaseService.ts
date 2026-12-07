@@ -797,7 +797,7 @@ export const hoteisService = {
     }
   },
 
-  async createHotel(hotel: Partial<Hotel>): Promise<{ success: boolean; id: string | null; error: string | null }> {
+  async createHotel(hotel: Partial<Hotel>): Promise<{ success: boolean; id: string | null; error: string | null; roomsCreated?: number }> {
     try {
       const isGoogleImport = Boolean(
         (hotel as any).isImportedFromGoogle ||
@@ -891,7 +891,28 @@ export const hoteisService = {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('hotel_novo_hotel'));
         }
-        return { success: true, id: json.id, error: null };
+        import('./webhookN8nService').then(({ webhookN8nService }) => {
+          webhookN8nService.dispararNotificacaoCadastroAdmin({
+            tipo: 'novo_hotel_parceiro',
+            hotel: {
+              id: json.id,
+              nome: payload.nome,
+              cidade: payload.cidade,
+              uf: payload.uf,
+              plano: payload.plano,
+              responsavel: payload.nome_gerente,
+              whatsapp: payload.whatsapp || payload.telefone_gerente || '',
+              link: payload.link || ''
+            },
+            parceiro: {
+              id: partnerUserId || null,
+              nome: (hotel as any).partnerName || partnerEmail || 'Parceiro',
+              codigo: payload.parceiro_referencia || partnerUserId || '',
+              email: partnerEmail || ''
+            }
+          }).catch(() => {});
+        }).catch(() => {});
+        return { success: true, id: json.id, error: null, roomsCreated: Number(json.roomsCreated || 0) };
       }
 
       let result = await supabase.from('hoteis').insert([payload]).select('*').single();
@@ -930,6 +951,29 @@ export const hoteisService = {
       const hotelId = data?.id || null;
       if (typeof window !== 'undefined' && hotelId) {
         window.dispatchEvent(new CustomEvent('hotel_novo_hotel'));
+      }
+
+      if (hotelId && !isGoogleImport) {
+        const refParceiro = (hotel as any).partnerRef || payload.parceiro_referencia || '';
+        import('./webhookN8nService').then(({ webhookN8nService }) => {
+          webhookN8nService.dispararNotificacaoCadastroAdmin({
+            tipo: refParceiro ? 'novo_hotel_parceiro' : 'novo_hotel',
+            hotel: {
+              id: hotelId,
+              nome: payload.nome,
+              cidade: payload.cidade,
+              uf: payload.uf,
+              plano: payload.plano,
+              responsavel: payload.nome_gerente,
+              whatsapp: payload.whatsapp || payload.telefone_gerente || '',
+              link: payload.link || ''
+            },
+            parceiro: refParceiro ? {
+              nome: (hotel as any).partnerName || refParceiro,
+              codigo: refParceiro
+            } : undefined
+          }).catch(() => {});
+        }).catch(() => {});
       }
 
       return { success: true, id: hotelId, error: null };
@@ -2559,6 +2603,25 @@ export const parceirosService = {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('hotel_novo_parceiro'));
       }
+
+      const locParts = (parceiro.location || '').split('/');
+      const parcCidade = locParts[0]?.trim() || '';
+      const parcUf = locParts[1]?.trim() || '';
+
+      import('./webhookN8nService').then(({ webhookN8nService }) => {
+        webhookN8nService.dispararNotificacaoCadastroAdmin({
+          tipo: 'novo_parceiro',
+          parceiro: {
+            id: parceiroCriadoId,
+            nome: parceiro.name || '',
+            cidade: parcCidade,
+            uf: parcUf,
+            whatsapp: parceiro.phone || '',
+            email: parceiro.email || '',
+            codigo: parceiro.coupon || parceiroCriadoId || ''
+          }
+        }).catch(() => {});
+      }).catch(() => {});
 
       return { success: true, id: parceiroCriadoId, authUserId, error: null };
     } catch (outerErr: any) {

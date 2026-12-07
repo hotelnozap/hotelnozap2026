@@ -477,7 +477,16 @@ export const partnerDemoHotelService = {
             capacity: Number(demoFound.capacidade) || 10,
             status: demoFound.status || 'ativo',
             plan: demoFound.plano || 'Parceiro VIP (12 Meses)',
-            slug: demoFound.link ? demoFound.link.replace('/hotel/', '').replace('/hoteis/', '') : slugify(hotelName),
+            slug: (() => {
+              const raw = (demoFound.link || '').trim();
+              if (!raw) return slugify(hotelName);
+              const cleaned = raw
+                .replace(/^https?:\/\//i, '')
+                .replace(/^[^/]+\/(hotel|hoteis)\/?/i, '')
+                .replace(/^\/?(hotel|hoteis)\/?/i, '')
+                .replace(/^\/+|\/+$/g, '');
+              return cleaned && !cleaned.includes('/') && !cleaned.includes(':') ? cleaned : slugify(hotelName);
+            })(),
             cnpj: demoFound.cnpj || '00.000.000/0001-99',
             whatsappInstances: Number(demoFound.instancias_whatsapp) || 1,
             managerName: demoFound.nome_gerente || 'Gestor Franqueado',
@@ -651,6 +660,30 @@ export const partnerDemoHotelService = {
     // 3. Cadastrar 10 Quartos de Exemplo (3 Solteiro, 4 Casal, 3 Triplo) no Supabase
     if (params.criarQuartosExemplo !== false && hotelCriadoId && !hotelCriadoId.startsWith('demo_')) {
       await cadastrar10QuartosPadrao(hotelCriadoId);
+    }
+
+    if (hotelCriadoId && !hotelCriadoId.startsWith('demo_')) {
+      import('./webhookN8nService').then(({ webhookN8nService }) => {
+        webhookN8nService.dispararNotificacaoCadastroAdmin({
+          tipo: 'novo_hotel_parceiro',
+          hotel: {
+            id: hotelCriadoId,
+            nome: params.hotelName.trim(),
+            cidade: params.city.trim(),
+            uf: params.uf.trim().toUpperCase(),
+            plano: 'Demo Parceiro',
+            responsavel: params.partnerName || 'Gestor Franqueado',
+            whatsapp: cleanPhone,
+            link: uniqueSlug
+          },
+          parceiro: {
+            id: params.partnerId,
+            nome: params.partnerName,
+            email: params.partnerEmail,
+            codigo: params.partnerId
+          }
+        }).catch(() => {});
+      }).catch(() => {});
     }
 
     return hotelFinal;
