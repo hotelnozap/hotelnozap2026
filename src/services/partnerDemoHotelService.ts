@@ -346,39 +346,65 @@ export async function cadastrar10QuartosPadrao(hotelId: string): Promise<boolean
 
 export const partnerDemoHotelService = {
   /**
+   * Limpa caches locais de hotel demo (por parceiro, e-mail ou ID do hotel deletado)
+   */
+  limparCacheHotelDemo(partnerId?: string, partnerEmail?: string, deletedHotelId?: string): void {
+    try {
+      const cleanEmail = (partnerEmail || '').toLowerCase().trim();
+      if (partnerId) {
+        localStorage.removeItem(`${LOCAL_STORAGE_DEMO_PREFIX}${partnerId}`);
+      }
+      if (cleanEmail) {
+        localStorage.removeItem(`${LOCAL_STORAGE_DEMO_PREFIX}${cleanEmail}`);
+      }
+      const cachedActive = localStorage.getItem('hotelnozap_partner_demo_active');
+      if (cachedActive) {
+        if (!deletedHotelId && !partnerId) {
+          localStorage.removeItem('hotelnozap_partner_demo_active');
+        } else {
+          try {
+            const parsed = JSON.parse(cachedActive);
+            if (
+              !parsed?.id ||
+              (deletedHotelId && parsed.id === deletedHotelId) ||
+              (partnerId && (!parsed.partner_id || parsed.partner_id === partnerId))
+            ) {
+              localStorage.removeItem('hotelnozap_partner_demo_active');
+            }
+          } catch {
+            localStorage.removeItem('hotelnozap_partner_demo_active');
+          }
+        }
+      }
+      if (deletedHotelId) {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith(LOCAL_STORAGE_DEMO_PREFIX)) {
+            try {
+              const val = JSON.parse(localStorage.getItem(key) || '{}');
+              if (val?.id === deletedHotelId) {
+                localStorage.removeItem(key);
+              }
+            } catch {}
+          }
+        }
+      }
+    } catch {}
+  },
+
+  /**
    * Busca o hotel (demo ou próprio) vinculado ao parceiro no Supabase (por ID, e-mail ou nome do gestor)
    */
   async buscarHotelDemo(partnerId?: string, partnerEmail?: string, partnerName?: string): Promise<Hotel | null> {
     const cleanEmail = (partnerEmail || '').toLowerCase().trim();
     const cleanName = (partnerName || '').trim();
 
-    // 1. Tentar ler do cache local primeiro para resposta instantânea
-    try {
-      if (partnerId) {
-        const cached = localStorage.getItem(`${LOCAL_STORAGE_DEMO_PREFIX}${partnerId}`);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && parsed.id) return parsed;
-        }
-      }
-      if (cleanEmail) {
-        const cachedEmail = localStorage.getItem(`${LOCAL_STORAGE_DEMO_PREFIX}${cleanEmail}`);
-        if (cachedEmail) {
-          const parsed = JSON.parse(cachedEmail);
-          if (parsed && parsed.id) return parsed;
-        }
-      }
-      const cachedActive = localStorage.getItem('hotelnozap_partner_demo_active');
-      if (cachedActive) {
-        const parsed = JSON.parse(cachedActive);
-        if (parsed && parsed.id) return parsed;
-      }
-    } catch {}
-
     if (!partnerId && !cleanEmail && !cleanName) return null;
 
+    let supabaseResponded = false;
+
     try {
-      // 2. Buscar no Supabase por tag em observações, email_login, email_gerente, parceiro_referencia ou nome_gerente
+      // 1. Buscar no Supabase (fonte da verdade) por tag em observações, email_login, email_gerente, parceiro_referencia ou nome_gerente
       const orFilters: string[] = [];
       if (partnerId) {
         orFilters.push(`observacoes.ilike.%[DEMO_PARCEIRO_${partnerId}]%`);
@@ -416,6 +442,10 @@ export const partnerDemoHotelService = {
           data = retry.data;
           error = retry.error;
         }
+      }
+
+      if (!error) {
+        supabaseResponded = true;
       }
 
       if (!error && Array.isArray(data) && data.length > 0) {
@@ -459,12 +489,42 @@ export const partnerDemoHotelService = {
           if (partnerId) {
             localStorage.setItem(`${LOCAL_STORAGE_DEMO_PREFIX}${partnerId}`, JSON.stringify(formatted));
           }
+          if (cleanEmail) {
+            localStorage.setItem(`${LOCAL_STORAGE_DEMO_PREFIX}${cleanEmail}`, JSON.stringify(formatted));
+          }
           return formatted;
         }
       }
     } catch (err) {
       console.warn('[partnerDemoHotelService] Erro ao buscar hotel demo no Supabase:', err);
     }
+
+    // Se o Supabase respondeu sem erro e não encontrou nenhum hotel, limpar qualquer cache local obsoleto (ex: hotel excluído pelo admin)
+    if (supabaseResponded) {
+      this.limparCacheHotelDemo(partnerId, cleanEmail);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('partner_demo_hotel_updated', { detail: null }));
+      }
+      return null;
+    }
+
+    // Fallback offline: só usa cache local se o Supabase estiver inacessível
+    try {
+      if (partnerId) {
+        const cached = localStorage.getItem(`${LOCAL_STORAGE_DEMO_PREFIX}${partnerId}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.id) return parsed;
+        }
+      }
+      if (cleanEmail) {
+        const cachedEmail = localStorage.getItem(`${LOCAL_STORAGE_DEMO_PREFIX}${cleanEmail}`);
+        if (cachedEmail) {
+          const parsed = JSON.parse(cachedEmail);
+          if (parsed && parsed.id) return parsed;
+        }
+      }
+    } catch {}
 
     return null;
   },

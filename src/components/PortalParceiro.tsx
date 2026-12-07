@@ -306,6 +306,7 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
       if (demo) {
         setPartnerDemoHotel(demo);
       } else {
+        setPartnerDemoHotel(null);
         const primeiroNome = (parc?.nome || localStorage.getItem('hotelnozap_user_name') || 'Parceiro').split(' ')[0];
         setNomeHotelDemo(`Pousada Modelo ${primeiroNome}`);
         setCidadeHotelDemo(parc?.cidade || 'Cuiabá');
@@ -396,6 +397,27 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
 
   useEffect(() => {
     carregarDadosDoBanco();
+
+    const handleHotelDeletado = (e: any) => {
+      const deletedId = e?.detail?.id;
+      setPartnerDemoHotel(prev => (prev && (!deletedId || prev.id === deletedId)) ? null : prev);
+    };
+
+    const handleDemoUpdated = (e: any) => {
+      const demo = e?.detail;
+      if (!demo || !demo.id) {
+        setPartnerDemoHotel(null);
+      } else {
+        setPartnerDemoHotel(demo);
+      }
+    };
+
+    window.addEventListener('hotel_deletado', handleHotelDeletado);
+    window.addEventListener('partner_demo_hotel_updated', handleDemoUpdated);
+    return () => {
+      window.removeEventListener('hotel_deletado', handleHotelDeletado);
+      window.removeEventListener('partner_demo_hotel_updated', handleDemoUpdated);
+    };
   }, []);
 
   // Link Oficial de Indicação da Franquia/Parceiro (Leva para a Landing Page de Alta Conversão)

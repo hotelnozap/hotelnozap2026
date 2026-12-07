@@ -1090,6 +1090,20 @@ export const hoteisService = {
           localStorage.removeItem('hotelnozap_current_hotel_v1');
           localStorage.removeItem('hotelnozap_hotel_atual');
         }
+        const savedDemoActive = localStorage.getItem('hotelnozap_partner_demo_active');
+        if (savedDemoActive && savedDemoActive.includes(id)) {
+          localStorage.removeItem('hotelnozap_partner_demo_active');
+          window.dispatchEvent(new CustomEvent('partner_demo_hotel_updated', { detail: null }));
+        }
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('hotelnozap_partner_demo_')) {
+            const val = localStorage.getItem(key);
+            if (val && val.includes(id)) {
+              localStorage.removeItem(key);
+            }
+          }
+        }
         window.dispatchEvent(new CustomEvent('hotel_novo_hotel'));
         window.dispatchEvent(new CustomEvent('hotel_deletado', { detail: { id } }));
         window.dispatchEvent(new CustomEvent('hotel_modificado', { detail: { id, deleted: true } }));

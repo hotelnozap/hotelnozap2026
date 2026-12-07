@@ -782,9 +782,14 @@ export const App: React.FC = () => {
         const storedId = localStorage.getItem('hotelnozap_user_id') || '';
         if (roleLower.includes('parceiro') || roleLower.includes('franqueado')) {
           const demo = await partnerDemoHotelService.buscarHotelDemo(storedId, storedEmail, (localStorage.getItem('hotelnozap_user_name') || '').trim());
-          if (!cancel && demo && demo.id) {
-            setPartnerDemoInfo({ id: demo.id, name: demo.name, full: demo });
-            localStorage.setItem('hotelnozap_partner_demo_active', JSON.stringify(demo));
+          if (!cancel) {
+            if (demo && demo.id) {
+              setPartnerDemoInfo({ id: demo.id, name: demo.name, full: demo });
+              localStorage.setItem('hotelnozap_partner_demo_active', JSON.stringify(demo));
+            } else {
+              setPartnerDemoInfo(null);
+              localStorage.removeItem('hotelnozap_partner_demo_active');
+            }
           }
         }
       } catch (err) {
@@ -798,12 +803,27 @@ export const App: React.FC = () => {
       if (demo && demo.id) {
         setPartnerDemoInfo({ id: demo.id, name: demo.name, full: demo });
         localStorage.setItem('hotelnozap_partner_demo_active', JSON.stringify(demo));
+      } else {
+        setPartnerDemoInfo(null);
+        localStorage.removeItem('hotelnozap_partner_demo_active');
       }
     };
+    const handleHotelDeletado = (e: any) => {
+      const deletedId = e?.detail?.id;
+      setPartnerDemoInfo(prev => {
+        if (prev && (!deletedId || prev.id === deletedId)) {
+          localStorage.removeItem('hotelnozap_partner_demo_active');
+          return null;
+        }
+        return prev;
+      });
+    };
     window.addEventListener('partner_demo_hotel_updated', handleDemoUpdated);
+    window.addEventListener('hotel_deletado', handleHotelDeletado);
     return () => {
       cancel = true;
       window.removeEventListener('partner_demo_hotel_updated', handleDemoUpdated);
+      window.removeEventListener('hotel_deletado', handleHotelDeletado);
     };
   }, [currentUserRole]);
 
