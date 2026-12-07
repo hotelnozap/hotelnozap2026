@@ -414,7 +414,10 @@ export const PaginaHotel: React.FC<PaginaHotelProps> = ({
       const loggedHotel = currentHotelService.getCurrentHotel();
       let targetHotel: PublicHotel | null = propHotel || null;
 
-      const pathSlug = window.location.pathname.replace(/^\/(hotel|hoteis)\/?/, '').split('/')[0] || '';
+      const pathSlug = window.location.pathname
+        .replace(/^\/(hotel|hoteis)\/?/, '')
+        .replace(/^https?:\/\//i, '')
+        .split('/')[0] || '';
       const cleanSlug = (propSlug || pathSlug)
         .toLowerCase()
         .normalize('NFD')
@@ -1537,6 +1540,18 @@ export const PaginaHotel: React.FC<PaginaHotelProps> = ({
                     href={formatWhatsAppUrl(currentHotel?.whatsapp || currentHotel?.whatsappPhone)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      if (currentHotel && isHotelImportadoGoogle) {
+                        cliquesService.registrarCliqueWhatsappGoogle({
+                          hotel_id: currentHotel.id,
+                          hotel_name: currentHotel.name,
+                          hotel_city: currentHotel.city,
+                          hotel_uf: currentHotel.uf,
+                          hotel_phone: currentHotel.whatsappPhone || currentHotel.whatsapp || '',
+                          origem: 'rodape_pagina_hotel'
+                        }).catch(() => {});
+                      }
+                    }}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs transition-all shadow-md active:scale-95 group cursor-pointer"
                     title={`Falar no WhatsApp: ${currentHotel?.whatsapp || currentHotel?.whatsappPhone}`}
                   >

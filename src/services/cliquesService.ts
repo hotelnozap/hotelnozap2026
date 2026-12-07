@@ -81,7 +81,7 @@ export const cliquesService = {
         }]);
 
       if (error) {
-        console.warn('[CliquesService] Aviso ao gravar no Supabase (verifique se a tabela foi criada):', error.message);
+        console.error('[CliquesService] Erro ao gravar no Supabase:', error.code, error.message);
       }
     } catch (err) {
       console.warn('[CliquesService] Erro de rede ao gravar no Supabase:', err);
@@ -102,7 +102,9 @@ export const cliquesService = {
         .order('created_at', { ascending: false })
         .limit(300);
 
-      if (!error && Array.isArray(data)) {
+      if (error) {
+        console.error('[CliquesService] Erro ao ler cliques do Supabase:', error.code, error.message);
+      } else if (Array.isArray(data)) {
         listaSupabase = data;
       }
     } catch (err) {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { hoteisService, reservasService, quartosService, ComodidadeCategoria } from '../services/supabaseService';
 import { webhookN8nService } from '../services/webhookN8nService';
+import { cliquesService } from '../services/cliquesService';
 import { getAppLoginUrl } from '../utils/partnerUrl';
 import { navigateSpa } from '../utils/navigation';
 import { ZapHotelLogo } from './ZapHotelLogo';
@@ -1375,6 +1376,17 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
     const rawPhone = hotel.whatsappPhone ? hotel.whatsappPhone.replace(/\D/g, '') : '5581998765432';
     const formattedPhone = rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`;
     const initialMsg = `Olá! Encontrei o hotel *${hotel.name}* no portal *Hotel no Zap* (${hotel.city}) e gostaria de verificar disponibilidade e consultar valores de reserva!`;
+
+    if (hotel.isImportedFromGoogle) {
+      cliquesService.registrarCliqueWhatsappGoogle({
+        hotel_id: hotel.id,
+        hotel_name: hotel.name,
+        hotel_city: hotel.city,
+        hotel_uf: hotel.uf,
+        hotel_phone: hotel.whatsappPhone || hotel.whatsapp || '',
+        origem: 'catalogo_hoteis'
+      }).catch(() => {});
+    }
 
     webhookN8nService.dispararWebhookAtendimento({
       hotel,
