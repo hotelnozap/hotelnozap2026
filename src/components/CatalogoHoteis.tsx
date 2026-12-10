@@ -1831,7 +1831,7 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
       {/* ========================================================================= */}
       {/* CORPO PRINCIPAL: SEÇÕES DE CARROSSEL HORIZONTAL OU RESULTADO DA BUSCA    */}
       {/* ========================================================================= */}
-      <main className="max-w-[1680px] mx-auto px-5 sm:px-8 pt-6 space-y-8">
+      <main className="max-w-[1680px] mx-auto px-5 sm:px-8 pt-6 pb-28 lg:pb-10 space-y-8">
 
 
         {loading ? (
@@ -2168,10 +2168,10 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
       {/* ========================================================================= */}
       {/* BARRA INFERIOR MOBILE FIXA (ESTILO AIRBNB)                                 */}
       {/* ========================================================================= */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 px-6 py-2 flex items-center justify-around shadow-lg">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 px-6 pt-2.5 pb-safe flex items-center justify-around shadow-lg">
         <button
           onClick={() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-          className="flex flex-col items-center gap-0.5 text-emerald-800 font-extrabold text-[10px]"
+          className="flex flex-col items-center gap-0.5 px-4 py-1.5 text-emerald-800 font-extrabold text-[10px]"
         >
           <span className="material-symbols-outlined text-2xl">search</span>
           <span>Explorar</span>
@@ -2179,7 +2179,7 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
 
         <button
           onClick={() => setIsSearchPopoverOpen(true)}
-          className="flex flex-col items-center gap-0.5 text-slate-500 font-bold text-[10px]"
+          className="flex flex-col items-center gap-0.5 px-4 py-1.5 text-slate-500 font-bold text-[10px]"
         >
           <span className="material-symbols-outlined text-2xl">location_on</span>
           <span>Destinos</span>
@@ -2195,7 +2195,7 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
               window.location.href = getAppLoginUrl();
             }
           }}
-          className="flex flex-col items-center gap-0.5 text-slate-500 font-bold text-[10px]"
+          className="flex flex-col items-center gap-0.5 px-4 py-1.5 text-slate-500 font-bold text-[10px]"
         >
           <span className="material-symbols-outlined text-2xl">account_circle</span>
           <span>{currentUser.isLoggedIn ? 'Perfil' : 'Entrar'}</span>

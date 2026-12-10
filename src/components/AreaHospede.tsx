@@ -2024,7 +2024,7 @@ export const AreaHospede: React.FC<AreaHospedeProps> = ({
         {/* ========================================================================= */}
         {/* BARRA DE NAVEGAÇÃO INFERIOR FIXA (MOBILE 390px)                           */}
         {/* ========================================================================= */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50 px-2 py-1.5 shadow-lg flex justify-around items-center">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50 px-2 pt-1.5 pb-safe shadow-lg flex justify-around items-center">
           <button
             onClick={() => setActiveSubTab('dashboard')}
             className={`flex flex-col items-center justify-center py-1 px-3 text-xs font-bold ${

@@ -39,7 +39,7 @@ body {
 
 /* Utilitários para suporte Edge-to-Edge no Android 15+ e iOS Safe Areas */
 .pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
+  padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) + 0.75rem), 1.5rem);
 }
 .pt-safe {
   padding-top: max(env(safe-area-inset-top, 0px), 0.5rem);

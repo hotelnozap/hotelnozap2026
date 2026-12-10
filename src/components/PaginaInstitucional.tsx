@@ -477,7 +477,7 @@ export const PaginaInstitucional: React.FC<PaginaInstitucionalProps> = ({ tipo }
       {/* ========================================================================= */}
       {/* BARRA INFERIOR MOBILE FIXA (CONFORME PÁGINA INICIAL)                      */}
       {/* ========================================================================= */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 px-6 py-2 flex items-center justify-around shadow-lg">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 px-6 pt-2.5 pb-safe flex items-center justify-around shadow-lg">
         <a
           href="/"
           className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-emerald-800 font-bold text-[10px] transition-colors"
