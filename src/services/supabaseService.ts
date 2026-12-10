@@ -1725,14 +1725,38 @@ export const hospedesService = {
     try {
       const candidates: any[] = [];
 
-      // A. Busca por ID do hóspede
-      if (hData?.id) {
-        const { data: byHospedeId } = await supabase
+      // A. Busca por ID do hóspede (e quaisquer outros cadastros com o mesmo CPF)
+      const hospedeIdsToFetch = new Set<string>();
+      if (hData?.id) hospedeIdsToFetch.add(hData.id);
+
+      const cpfDigits = (realCpf || '').replace(/\D/g, '');
+      if (cpfDigits.length === 11) {
+        const cpfFormatado = cpfDigits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+        const { data: sameCpfHospedes } = await supabase
+          .from('hospedes')
+          .select('id')
+          .or(`cpf_passaporte.eq.${cpfFormatado},cpf_passaporte.eq.${cpfDigits}`);
+        if (sameCpfHospedes) {
+          for (const h of sameCpfHospedes) {
+            if (h?.id) hospedeIdsToFetch.add(h.id);
+          }
+        }
+
+        const { data: byObsCpf } = await supabase
           .from('reservas')
           .select('*')
-          .eq('hospede_id', hData.id)
+          .or(`observacoes.ilike.%${cpfFormatado}%,observacoes.ilike.%${cpfDigits}%`)
           .order('criado_em', { ascending: false });
-        if (byHospedeId) candidates.push(...byHospedeId);
+        if (byObsCpf) candidates.push(...byObsCpf);
+      }
+
+      if (hospedeIdsToFetch.size > 0) {
+        const { data: byHospedeIds } = await supabase
+          .from('reservas')
+          .select('*')
+          .in('hospede_id', Array.from(hospedeIdsToFetch))
+          .order('criado_em', { ascending: false });
+        if (byHospedeIds) candidates.push(...byHospedeIds);
       }
 
       // B. Busca por e-mail nas observações da reserva
