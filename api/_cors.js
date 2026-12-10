@@ -4,7 +4,9 @@
  * nas rotas serverless do HotelNoZap.
  */
 
-export function applyCors(req, res, allowedMethods = 'GET,POST,OPTIONS') {
+import { applyRateLimit } from './_rateLimit.js';
+
+export function applyCors(req, res, allowedMethods = 'GET,POST,OPTIONS', rateLimitOptions = {}) {
   const origin = req.headers.origin || req.headers.Origin || '';
 
   const isAllowedOrigin = (orig) => {
@@ -39,5 +41,10 @@ export function applyCors(req, res, allowedMethods = 'GET,POST,OPTIONS') {
     res.status(200).end();
     return true;
   }
+
+  if (applyRateLimit(req, res, rateLimitOptions)) {
+    return true;
+  }
+
   return false;
 }
