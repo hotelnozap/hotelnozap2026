@@ -269,16 +269,26 @@ IMPORTANTE: Responda EXCLUSIVAMENTE em formato JSON puro, sem markdown nem expli
       sessoesPendentesMemory.set(cleanRemetente, sessaoData);
 
       // Também registra log auditável e persistente no Supabase
+      let insertedLogId = null;
       try {
-        await supabaseAdmin.from('logs_sistema').insert([{
-          criado_em: new Date().toISOString(),
-          nivel: 'info',
-          modulo: 'sistema',
-          acao: 'Foto de Fachada Recebida pelo Agente',
-          detalhes: `Foto recebida de ${cleanRemetente}. Identificado: ${hotelNomeExtraido}`,
-          ip: 'webhook_whatsapp',
-          metadados: sessaoData
-        }]);
+        const { data: logInserted } = await supabaseAdmin
+          .from('logs_sistema')
+          .insert([{
+            criado_em: new Date().toISOString(),
+            nivel: 'info',
+            modulo: 'sistema',
+            acao: 'Foto de Fachada Recebida pelo Agente',
+            detalhes: `Foto recebida de ${cleanRemetente}. Identificado: ${hotelNomeExtraido}`,
+            ip: 'webhook_whatsapp',
+            metadados: sessaoData
+          }])
+          .select('id')
+          .single();
+        insertedLogId = logInserted?.id || null;
+        if (insertedLogId) {
+          sessaoData.log_id = insertedLogId;
+          sessoesPendentesMemory.set(cleanRemetente, sessaoData);
+        }
       } catch (errLog) {
         console.warn('[Agente Fachada] Falha ao gravar log no Supabase:', errLog);
       }
@@ -294,6 +304,7 @@ IMPORTANTE: Responda EXCLUSIVAMENTE em formato JSON puro, sem markdown nem expli
           cidadeUfRaw: cidadeAuto,
           imageUrl: finalPublicImageUrl,
           cleanRemetente,
+          logId: insertedLogId,
           res
         });
       }
@@ -340,16 +351,42 @@ _(Exemplo: Porto Seguro - BA ou Ubatuba - SP)_`;
       });
     }
 
-    // Busca a sessão pendente pelo número de telefone do remetente na memória
-    let sessao = sessoesPendentesMemory.get(cleanRemetente);
+    // Filtro de intenção: saudações ou mensagens de teste de reserva seguem para o Agente Concierge (modo hóspede)
+    const textoNorm = cidadeInformada
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+    const isSaudacaoOuReserva =
+      /^(oi+|ola+|opa+|e ai|bom dia|boa tarde|boa noite|tudo bem|td bem|menu|ajuda|#ia|teste)[!?. ]*$/i.test(textoNorm) ||
+      /\b(quero reservar|fazer reserva|fazer uma reserva|tem quarto|quarto disponivel|diaria|hospedagem|disponibilidade|check-?in|check-?out|valor da diaria|preco)\b/i.test(textoNorm);
 
-    // Se não encontrou em memória volátil, busca no histórico persistente do Supabase logs_sistema
+    if (isSaudacaoOuReserva) {
+      return res.status(200).json({
+        success: false,
+        sem_sessao: true,
+        error: 'Mensagem de conversa/reserva detectada; encaminhando para atendimento como hóspede.'
+      });
+    }
+
+    const TTL_SESSAO_MS = 10 * 60 * 1000; // 10 minutos
+    const limiteIso = new Date(Date.now() - TTL_SESSAO_MS).toISOString();
+
+    // Busca a sessão pendente pelo número de telefone do remetente na memória (respeitando TTL de 10 min)
+    let sessao = sessoesPendentesMemory.get(cleanRemetente);
+    if (sessao && Date.now() - (sessao.atualizado_em || 0) > TTL_SESSAO_MS) {
+      sessoesPendentesMemory.delete(cleanRemetente);
+      sessao = null;
+    }
+
+    // Se não encontrou em memória volátil, busca no histórico persistente do Supabase logs_sistema (últimos 10 min)
     if (!sessao) {
       try {
         const { data: logs } = await supabaseAdmin
           .from('logs_sistema')
           .select('id, metadados')
           .eq('acao', 'Foto de Fachada Recebida pelo Agente')
+          .gte('criado_em', limiteIso)
           .order('criado_em', { ascending: false })
           .limit(10);
 
