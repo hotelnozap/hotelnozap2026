@@ -27,7 +27,14 @@ export const getAppBaseUrl = (): string => {
 export const getAppLoginUrl = (): string => {
   if (typeof window !== 'undefined') {
     const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    if (isLocalhost) {
+    const cap = (window as any).Capacitor;
+    const isCapacitor = Boolean(cap && (typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : true));
+    const isStandalone =
+      isCapacitor ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true ||
+      document.referrer.includes('android-app://');
+    if (isLocalhost || isStandalone) {
       return '/paineladmin';
     }
   }

@@ -202,7 +202,12 @@ const isParceirosDomain = (): boolean => {
 
 const isStandaloneMode = (): boolean => {
   if (typeof window === 'undefined') return false;
+  const cap = (window as any).Capacitor;
+  const isCapacitorNative = Boolean(
+    cap && (typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : true)
+  );
   return (
+    isCapacitorNative ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as any).standalone === true ||
     document.referrer.includes('android-app://') ||
