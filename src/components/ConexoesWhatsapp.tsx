@@ -18,6 +18,7 @@ import {
   AUTOMACOES_PADRAO
 } from '../services/templateMensagemService';
 import { whatsappBlacklistService, WhatsappBlacklistEntry } from '../services/whatsappBlacklistService';
+import { ModalConfiguracoesInstanciaWhatsapp } from './ModalConfiguracoesInstanciaWhatsapp';
 
 export interface WhatsappInstance {
   id: string;
@@ -75,6 +76,7 @@ export const ConexoesWhatsapp: React.FC<ConexoesWhatsappProps> = ({
   const [tempoRestanteQr, setTempoRestanteQr] = useState<number>(45);
 
   const [editInstance, setEditInstance] = useState<WhatsappInstance | null>(null);
+  const [settingsInstance, setSettingsInstance] = useState<WhatsappInstance | null>(null);
   const [isNovaConexaoOpen, setIsNovaConexaoOpen] = useState(false);
   const [criandoInstancia, setCriandoInstancia] = useState(false);
   const [deleteConfirmInstance, setDeleteConfirmInstance] = useState<WhatsappInstance | null>(null);
@@ -1920,6 +1922,14 @@ export const ConexoesWhatsapp: React.FC<ConexoesWhatsappProps> = ({
                         </button>
 
                         <button
+                          onClick={() => setSettingsInstance(inst)}
+                          className="p-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition shadow-xs cursor-pointer"
+                          title="Configurações da Instância"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">tune</span>
+                        </button>
+
+                        <button
                           onClick={() => setEditInstance(inst)}
                           className="p-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white transition shadow-xs cursor-pointer"
                           title="Editar Nome / Departamento"
@@ -2131,6 +2141,14 @@ export const ConexoesWhatsapp: React.FC<ConexoesWhatsappProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setSettingsInstance(inst)}
+                      className="p-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition shadow-xs cursor-pointer"
+                      title="Configurações da Instância"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">tune</span>
+                    </button>
+
                     <button
                       onClick={() => setEditInstance(inst)}
                       className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
@@ -4281,6 +4299,29 @@ export const ConexoesWhatsapp: React.FC<ConexoesWhatsappProps> = ({
           </div>
         </div>
       )}
+
+      <ModalConfiguracoesInstanciaWhatsapp
+        isOpen={Boolean(settingsInstance)}
+        onClose={() => setSettingsInstance(null)}
+        instanceName={settingsInstance?.instanceName || ''}
+        displayName={settingsInstance?.name}
+        initialSettings={settingsInstance?.evolutionData?.Setting}
+        onSaved={(instName, savedSettings) => {
+          setInstances((prev) =>
+            prev.map((item) =>
+              item.instanceName === instName
+                ? {
+                    ...item,
+                    evolutionData: item.evolutionData
+                      ? { ...item.evolutionData, Setting: savedSettings }
+                      : item.evolutionData
+                  }
+                : item
+            )
+          );
+          showToast(`Configurações de "${settingsInstance?.name || instName}" salvas com sucesso!`);
+        }}
+      />
     </div>
   );
 };

@@ -8,6 +8,7 @@ import {
 } from '../services/evolutionApiService';
 import { hoteisService, planosService } from '../services/supabaseService';
 import { Hotel } from './CadastroHoteis';
+import { ModalConfiguracoesInstanciaWhatsapp } from './ModalConfiguracoesInstanciaWhatsapp';
 
 export interface AdminWhatsappInstance {
   id: string;
@@ -80,6 +81,7 @@ export const AdminConexoesWhatsapp: React.FC<AdminConexoesWhatsappProps> = ({
 
   const [deleteConfirmInstance, setDeleteConfirmInstance] = useState<AdminWhatsappInstance | null>(null);
   const [excluindoInstancia, setExcluindoInstancia] = useState(false);
+  const [settingsInstance, setSettingsInstance] = useState<AdminWhatsappInstance | null>(null);
 
   // Form States para Nova Conexão Admin
   const [novoHotelId, setNovoHotelId] = useState<string>('');
@@ -977,6 +979,16 @@ export const AdminConexoesWhatsapp: React.FC<AdminConexoesWhatsappProps> = ({
                       <span className="material-symbols-outlined text-lg">link</span>
                     </button>
 
+                    {/* Botão Configurações da Instância */}
+                    <button
+                      type="button"
+                      onClick={() => setSettingsInstance(inst)}
+                      className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition cursor-pointer"
+                      title="Configurações da Instância"
+                    >
+                      <span className="material-symbols-outlined text-lg">tune</span>
+                    </button>
+
                     {/* Botão Reiniciar */}
                     <button
                       type="button"
@@ -1129,6 +1141,14 @@ export const AdminConexoesWhatsapp: React.FC<AdminConexoesWhatsappProps> = ({
                             title="Vincular Hotel"
                           >
                             <span className="material-symbols-outlined text-base">link</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSettingsInstance(inst)}
+                            className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition cursor-pointer"
+                            title="Configurações da Instância"
+                          >
+                            <span className="material-symbols-outlined text-base">tune</span>
                           </button>
                           <button
                             type="button"
@@ -1512,6 +1532,29 @@ export const AdminConexoesWhatsapp: React.FC<AdminConexoesWhatsappProps> = ({
           </div>
         </div>
       )}
+
+      <ModalConfiguracoesInstanciaWhatsapp
+        isOpen={Boolean(settingsInstance)}
+        onClose={() => setSettingsInstance(null)}
+        instanceName={settingsInstance?.instanceName || ''}
+        displayName={settingsInstance?.name}
+        initialSettings={settingsInstance?.evolutionData?.Setting}
+        onSaved={(instName, savedSettings) => {
+          setInstances((prev) =>
+            prev.map((item) =>
+              item.instanceName === instName
+                ? {
+                    ...item,
+                    evolutionData: item.evolutionData
+                      ? { ...item.evolutionData, Setting: savedSettings }
+                      : item.evolutionData
+                  }
+                : item
+            )
+          );
+          showToast(`Configurações de "${settingsInstance?.name || instName}" salvas com sucesso!`);
+        }}
+      />
     </div>
   );
 };

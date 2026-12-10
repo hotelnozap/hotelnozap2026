@@ -26,11 +26,23 @@ export interface EvolutionApiInstance {
   };
   Setting?: {
     rejectCall?: boolean;
+    groupsIgnore?: boolean;
     alwaysOnline?: boolean;
     readMessages?: boolean;
     readStatus?: boolean;
     syncFullHistory?: boolean;
+    msgCall?: string;
   };
+}
+
+export interface EvolutionInstanceSettings {
+  rejectCall: boolean;
+  groupsIgnore: boolean;
+  alwaysOnline: boolean;
+  readMessages: boolean;
+  syncFullHistory: boolean;
+  readStatus: boolean;
+  msgCall?: string;
 }
 
 export interface InstanceMetadata {
@@ -368,6 +380,87 @@ export class EvolutionApiService {
       return { success: false, message: json?.message || 'Falha ao desconectar instância.', error: json?.message };
     } catch (err: any) {
       return { success: false, message: err?.message, error: err?.message };
+    }
+  }
+
+  /**
+   * Busca as configurações atuais de uma instância (Evolution API v2: GET /settings/find/:instance)
+   */
+  public async getInstanceSettings(instanceName: string): Promise<{
+    success: boolean;
+    settings?: EvolutionInstanceSettings;
+    error?: string;
+  }> {
+    try {
+      const encodedName = encodeURIComponent(instanceName.trim());
+      const res = await fetch(`${this.apiUrl}/settings/find/${encodedName}`, {
+        method: 'GET',
+        headers: this.getHeaders()
+      });
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json?.message || json?.error || `Falha ao carregar configurações (HTTP ${res.status})`
+        };
+      }
+
+      const raw = json?.settings || json?.Setting || json || {};
+      return {
+        success: true,
+        settings: {
+          rejectCall: Boolean(raw.rejectCall),
+          groupsIgnore: Boolean(raw.groupsIgnore),
+          alwaysOnline: Boolean(raw.alwaysOnline),
+          readMessages: Boolean(raw.readMessages),
+          syncFullHistory: Boolean(raw.syncFullHistory),
+          readStatus: Boolean(raw.readStatus),
+          msgCall: typeof raw.msgCall === 'string' ? raw.msgCall : ''
+        }
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Erro de rede ao buscar configurações.' };
+    }
+  }
+
+  /**
+   * Atualiza as configurações de uma instância (Evolution API v2: POST /settings/set/:instance)
+   */
+  public async updateInstanceSettings(
+    instanceName: string,
+    settings: EvolutionInstanceSettings
+  ): Promise<{ success: boolean; message?: string; error?: string }> {
+    try {
+      const encodedName = encodeURIComponent(instanceName.trim());
+      const payload: Record<string, any> = {
+        rejectCall: Boolean(settings.rejectCall),
+        groupsIgnore: Boolean(settings.groupsIgnore),
+        alwaysOnline: Boolean(settings.alwaysOnline),
+        readMessages: Boolean(settings.readMessages),
+        syncFullHistory: Boolean(settings.syncFullHistory),
+        readStatus: Boolean(settings.readStatus)
+      };
+      if (typeof settings.msgCall === 'string') {
+        payload.msgCall = settings.msgCall;
+      }
+
+      const res = await fetch(`${this.apiUrl}/settings/set/${encodedName}`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(payload)
+      });
+
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        return { success: true, message: 'Configurações da instância salvas com sucesso!' };
+      }
+      return {
+        success: false,
+        error: json?.message || json?.error || `Falha ao salvar configurações (HTTP ${res.status})`
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Erro de rede ao salvar configurações.' };
     }
   }
 
