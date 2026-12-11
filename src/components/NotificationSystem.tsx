@@ -161,17 +161,24 @@ export const NotificationSystem: React.FC<NotificationSystemProps> = ({ onNaviga
               time: r.dataCriacao || 'Recente',
               type: 'reserva',
               read: isRead,
-              targetTab: 'reservas'
+              targetTab: 'reservas',
+              metadata: { sortDate: r.criado_em || r.dataCriacaoIso || '' }
             };
           });
         }
 
-        // Mesclar garantindo que solicitações de hóspedes apareçam no topo
+        // Mesclar e ordenar da última feita para a primeira feita (mais recentes no topo)
         const combined = [...initialSaved];
         initialReservas.forEach(ir => {
           if (!combined.some(c => c.id === ir.id)) {
             combined.push(ir);
           }
+        });
+        combined.sort((a, b) => {
+          const da = String(a.metadata?.sortDate || a.metadata?.timestamp || '');
+          const db = String(b.metadata?.sortDate || b.metadata?.timestamp || '');
+          if (da && db && da !== db) return db.localeCompare(da);
+          return 0;
         });
 
         // Filtrar notificações que já foram excluídas
@@ -760,51 +767,55 @@ export const NotificationSystem: React.FC<NotificationSystemProps> = ({ onNaviga
           className={`absolute ${isMobile ? 'right-0 top-12 w-[340px]' : 'right-0 top-12 w-[380px]'} bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150 font-sans text-slate-800`}
         >
           {/* Cabeçalho do Painel */}
-          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="material-symbols-outlined text-emerald-700 text-xl shrink-0 animate-bounce">notifications_active</span>
-              <h3 className="font-extrabold text-slate-900 text-sm sm:text-base whitespace-nowrap">Notificações</h3>
-              {unreadCount > 0 && (
-                <span className="whitespace-nowrap inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200/90 text-[10px] sm:text-[11px] font-extrabold shrink-0 shadow-2xs">
-                  {unreadCount} {unreadCount === 1 ? 'nova' : 'novas'}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={markAllAsRead}
-                  className="whitespace-nowrap text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer transition-colors"
-                  title="Marcar todas as notificações como lidas"
-                >
-                  Marcar lida
-                </button>
-              )}
+          <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col gap-2 bg-slate-50/80">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="material-symbols-outlined text-emerald-700 text-xl shrink-0 animate-bounce">notifications_active</span>
+                <h3 className="font-extrabold text-slate-900 text-sm sm:text-base whitespace-nowrap">Notificações</h3>
+                {unreadCount > 0 && (
+                  <span className="whitespace-nowrap inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200/90 text-[10px] sm:text-[11px] font-extrabold shrink-0 shadow-2xs">
+                    {unreadCount} {unreadCount === 1 ? 'nova' : 'novas'}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   playHotelChime();
                 }}
-                className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg cursor-pointer transition-colors shrink-0"
                 title="Testar som de notificação"
               >
                 <span className="material-symbols-outlined text-[15px]">volume_up</span>
-                <span>Testar Som</span>
+                <span>Som</span>
               </button>
-              {canDelete && notifications.length > 0 && (
-                <button
-                  type="button"
-                  onClick={deleteAllNotifications}
-                  className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer transition-colors"
-                  title="Excluir todas as notificações (Apenas Administrador e Hotel)"
-                >
-                  <span className="material-symbols-outlined text-[15px]">delete_sweep</span>
-                  <span>Limpar</span>
-                </button>
-              )}
             </div>
+            {(unreadCount > 0 || (canDelete && notifications.length > 0)) && (
+              <div className="flex items-center justify-end gap-3 text-xs">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllAsRead}
+                    className="whitespace-nowrap font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer transition-colors"
+                    title="Marcar todas as notificações como lidas"
+                  >
+                    Marcar lidas
+                  </button>
+                )}
+                {canDelete && notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={deleteAllNotifications}
+                    className="inline-flex items-center gap-0.5 whitespace-nowrap font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer transition-colors"
+                    title="Excluir todas as notificações (Apenas Administrador e Hotel)"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">delete_sweep</span>
+                    <span>Limpar</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Abas de Filtro de Notificação */}
