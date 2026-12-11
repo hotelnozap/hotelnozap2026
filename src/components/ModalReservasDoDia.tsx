@@ -68,6 +68,14 @@ export const ModalReservasDoDia: React.FC<ModalReservasDoDiaProps> = ({
     };
   }, [isOpen]);
 
+  const formatarDataBR = (val?: string) => {
+    if (!val) return '--/--/----';
+    const clean = String(val).split('T')[0].split(' ')[0];
+    if (clean.includes('/')) return clean;
+    const parts = clean.split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : clean;
+  };
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
@@ -330,6 +338,15 @@ export const ModalReservasDoDia: React.FC<ModalReservasDoDiaProps> = ({
                               )}
 
                               <div className="text-xs text-slate-600 space-y-0.5 mt-2">
+                                <p className="flex items-center gap-1">
+                                  <span className="material-symbols-outlined text-xs text-slate-400">calendar_today</span>
+                                  Entrada: <strong>{formatarDataBR(res.data_checkin)}</strong>
+                                  {res.data_checkout && (
+                                    <>
+                                      {' '}• Saída: <strong>{formatarDataBR(res.data_checkout)}</strong>
+                                    </>
+                                  )}
+                                </p>
                                 <p className="flex items-center gap-1">
                                   <span className="material-symbols-outlined text-xs text-slate-400">schedule</span>
                                   Check-in: <strong>12:00</strong> (Tolerância máx: <strong>20:00</strong>)

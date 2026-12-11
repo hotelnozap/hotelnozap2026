@@ -1017,14 +1017,9 @@ export const App: React.FC = () => {
         const resumo = await autoNoShowService.obterResumoReservasDoDia(cur.id);
         setTotalReservasDiaCount(resumo.totalPendencias);
 
-        const hojeIso = new Date().toISOString().split('T')[0];
-        const sessionKey = `modal_reservas_dia_visto_${hojeIso}_${cur.id}`;
-        const jaVisto = sessionStorage.getItem(sessionKey);
-
-        // Se houver check-ins de hoje ou no-show recente, e não foi visto ainda nesta sessão:
-        if (!jaVisto && resumo.totalPendencias > 0) {
+        // Abre o modal sempre que a tela for carregada e houver pendências do dia
+        if (resumo.totalPendencias > 0) {
           setIsModalReservasDiaOpen(true);
-          sessionStorage.setItem(sessionKey, 'true');
         }
       } catch (e) {
         console.warn('Aviso ao checar abertura do modal de reservas:', e);
@@ -5453,10 +5448,6 @@ export const App: React.FC = () => {
           isOpen={isModalReservasDiaOpen}
           onClose={() => setIsModalReservasDiaOpen(false)}
           hotelId={activeHotel.id}
-          onRealizarCheckin={() => {
-            setIsModalReservasDiaOpen(false);
-            setActiveTab('reservas');
-          }}
           onRealizarCheckout={() => {
             setIsModalReservasDiaOpen(false);
             setActiveTab('reservas');
