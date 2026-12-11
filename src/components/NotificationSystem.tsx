@@ -1,42 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { reservasService, quartosService } from '../services/supabaseService';
-
-// Helper para reproduzir som agradável de campainha/sino de recepção de hotel (Web Audio API nativo)
-const playHotelChime = () => {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-    const now = ctx.currentTime;
-
-    // Primeiro toque suave (880 Hz - Nota A5)
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(880, now);
-    gain1.gain.setValueAtTime(0.3, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.6);
-
-    // Segundo toque harmônico de sino de hotelaria (1174.66 Hz - Nota D6)
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(1174.66, now + 0.12);
-    gain2.gain.setValueAtTime(0.35, now + 0.12);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now + 0.12);
-    osc2.stop(now + 0.8);
-  } catch (err) {
-    console.warn('Áudio de notificação bloqueado pelo navegador até primeira interação:', err);
-  }
-};
+import { initAudioUnlock, playHotelChime } from '../utils/soundAlert';
 
 export interface NotificationItem {
   id: string;
@@ -109,6 +74,10 @@ export const NotificationSystem: React.FC<NotificationSystemProps> = ({ onNaviga
   );
 
   const unreadCount = notifications.filter(n => !n.read).length;
+
+  useEffect(() => {
+    initAudioUnlock();
+  }, []);
 
   // Fechar menu de notificações ao clicar fora
   useEffect(() => {
@@ -812,6 +781,18 @@ export const NotificationSystem: React.FC<NotificationSystemProps> = ({ onNaviga
                   Marcar lida
                 </button>
               )}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playHotelChime();
+                }}
+                className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer transition-colors"
+                title="Testar som de notificação"
+              >
+                <span className="material-symbols-outlined text-[15px]">volume_up</span>
+                <span>Testar Som</span>
+              </button>
               {canDelete && notifications.length > 0 && (
                 <button
                   type="button"
