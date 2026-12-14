@@ -352,9 +352,15 @@ export const PortalParceiro: React.FC<PortalParceiroProps> = ({
 
   const getDemoHotelUrl = (hotel: Hotel | null): string => {
     if (!hotel) return '';
-    if (hotel.link && /^https?:\/\//i.test(hotel.link)) return hotel.link;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hotelnozap.com.br';
-    return `${origin}/hoteis/${hotel.slug || slugify(hotel.name)}`;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.hotelnozap.com.br';
+    const raw = (hotel.slug || (hotel as any).link || '').trim();
+    const cleaned = raw
+      .replace(/^https?:\/\//i, '')
+      .replace(/^[^/]+\/(hotel|hoteis)\/?/i, '')
+      .replace(/^\/?(hotel|hoteis)\/?/i, '')
+      .replace(/^\/+|\/+$/g, '');
+    const finalSlug = cleaned && !cleaned.includes('/') && !cleaned.includes(':') ? cleaned : slugify(hotel.name);
+    return `${origin}/hoteis/${finalSlug}`;
   };
 
   const handleCopiarLinkDemo = () => {

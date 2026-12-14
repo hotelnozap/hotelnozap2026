@@ -216,11 +216,15 @@ export default async function handler(req, res) {
       const createdHotel = insertRes.data;
 
       // Cadastra quartos padrão via service role caso enviados (removendo apenas colunas ausentes, preservando fotos)
+      let roomsCreated = 0;
       if (Array.isArray(body?.defaultRooms) && body.defaultRooms.length > 0) {
         let workingRooms = body.defaultRooms.map((q) => ({ ...q, hotel_id: createdHotel.id }));
         for (let attempt = 0; attempt < 8; attempt++) {
           const { error: roomErr } = await supabaseAdmin.from('quartos').insert(workingRooms);
-          if (!roomErr) break;
+          if (!roomErr) {
+            roomsCreated = workingRooms.length;
+            break;
+          }
           const rCode = roomErr.code || '';
           const rMsg = roomErr.message || '';
           if (
@@ -253,7 +257,12 @@ export default async function handler(req, res) {
             observacoes: r.observacoes,
             fotos: r.fotos
           }));
-          await supabaseAdmin.from('quartos').insert(simplified);
+          const { error: simpErr } = await supabaseAdmin.from('quartos').insert(simplified);
+          if (!simpErr) {
+            roomsCreated = simplified.length;
+          } else {
+            console.warn('[ATIVAR-PARCEIRO:create_partner_hotel] Falha ao inserir quartos:', simpErr.message);
+          }
           break;
         }
       }
@@ -320,7 +329,8 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         id: createdHotel.id,
-        hotel: createdHotel
+        hotel: createdHotel,
+        roomsCreated
       });
     } catch (err) {
       console.error('[ATIVAR-PARCEIRO:create_partner_hotel] Exceção:', err);

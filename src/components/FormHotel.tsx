@@ -1400,8 +1400,12 @@ export const FormHotel: React.FC<FormHotelProps> = ({
           );
 
           // Cadastro automático dos 10 quartos (3 solteiro, 4 casal, 3 triplo)
-          // Para parceiro não-admin, os 10 quartos já foram inseridos no backend via create_partner_hotel
-          if ((isParceiroUser() && isAdminMasterUser()) || (!isParceiroUser() && Number(calculatedCapacity) === 10)) {
+          // Se o backend create_partner_hotel não tiver criado os quartos (roomsCreated === 0), cria aqui no fallback
+          const backendRoomsCreated = Number((hotelRes as any).roomsCreated || 0);
+          if (
+            (isParceiroUser() && (isAdminMasterUser() || backendRoomsCreated === 0)) ||
+            (!isParceiroUser() && Number(calculatedCapacity) === 10)
+          ) {
             try {
               await cadastrar10QuartosPadrao(hotelCriadoId);
               console.log(`[FormHotel] 10 quartos padrão vinculados com sucesso ao hotel ${hotelCriadoId}`);
@@ -1412,13 +1416,20 @@ export const FormHotel: React.FC<FormHotelProps> = ({
 
           if (isParceiroUser()) {
             try {
+              const rawLink = (payload.link || '').trim();
+              const cleanSlug = rawLink
+                .replace(/^https?:\/\//i, '')
+                .replace(/^[^/]+\/(hotel|hoteis)\/?/i, '')
+                .replace(/^\/?(hotel|hoteis)\/?/i, '')
+                .replace(/^\/+|\/+$/g, '') || slugify(nomeFantasia);
               const demoObj = {
                 id: hotelCriadoId,
                 name: nomeFantasia,
                 isDemo: true,
                 is_demo: true,
                 instanceName: finalInstanceName,
-                ...payload
+                ...payload,
+                slug: cleanSlug
               };
               localStorage.setItem('hotelnozap_partner_demo_active', JSON.stringify(demoObj));
               const partnerEmail = (localStorage.getItem('hotelnozap_user_email') || '').toLowerCase().trim();
