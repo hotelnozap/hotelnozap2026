@@ -49,7 +49,7 @@ export const Pagina404: React.FC<Pagina404Props> = ({
 
       {/* HEADER SIMPLES */}
       <header className="relative z-10 w-full border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-[4.5rem] flex items-center justify-between">
           <a href="/" className="flex items-center gap-3 group">
             <ZapHotelLogo size={38} className="group-hover:scale-105 transition-transform" />
             <div>

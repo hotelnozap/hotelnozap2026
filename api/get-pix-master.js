@@ -96,19 +96,14 @@ export default async function handler(req, res) {
 
     try {
       // Atualiza o registro mestre (id 00000000-0000-0000-0000-000000000001)
-      let patchRes = await fetch(`${supabaseUrl}/rest/v1/parametros_sistema?id=eq.00000000-0000-0000-0000-000000000001`, {
-        method: 'PATCH',
-        headers: {
-          'apikey': serviceKey,
-          'Authorization': `Bearer ${serviceKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=representation'
-        },
-        body: JSON.stringify(patchPayload)
-      });
+      let { data: updated, error: patchErr } = await supabaseAdmin
+        .from('parametros_sistema')
+        .update(patchPayload)
+        .eq('id', '00000000-0000-0000-0000-000000000001')
+        .select();
 
       // Se falhar por colunas ainda não existentes, tenta fallback salvando colunas base
-      if (!patchRes.ok) {
+      if (patchErr) {
         const fallbackPayload = {
           atualizado_em: new Date().toISOString()
         };
@@ -118,28 +113,24 @@ export default async function handler(req, res) {
         if (gatewayEnvironment !== undefined) fallbackPayload.gateway_environment = String(gatewayEnvironment).trim();
         if (gatewayProvider !== undefined) fallbackPayload.gateway_provider = String(gatewayProvider).trim();
 
-        patchRes = await fetch(`${supabaseUrl}/rest/v1/parametros_sistema?id=eq.00000000-0000-0000-0000-000000000001`, {
-          method: 'PATCH',
-          headers: {
-            'apikey': serviceKey,
-            'Authorization': `Bearer ${serviceKey}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=representation'
-          },
-          body: JSON.stringify(fallbackPayload)
-        });
+        const fallbackRes = await supabaseAdmin
+          .from('parametros_sistema')
+          .update(fallbackPayload)
+          .eq('id', '00000000-0000-0000-0000-000000000001')
+          .select();
+
+        updated = fallbackRes.data;
+        patchErr = fallbackRes.error;
       }
 
-      if (patchRes.ok) {
-        const updated = await patchRes.json();
+      if (!patchErr) {
         return res.status(200).json({
           success: true,
           message: 'Chave PIX e parâmetros Master salvos com sucesso.',
           data: updated?.[0] || patchPayload
         });
       } else {
-        const errText = await patchRes.text();
-        return res.status(500).json({ success: false, error: errText });
+        return res.status(500).json({ success: false, error: patchErr.message || 'Erro ao salvar parâmetros.' });
       }
     } catch (e) {
       return res.status(500).json({ success: false, error: e.message });
@@ -151,17 +142,13 @@ export default async function handler(req, res) {
     const authCheck = await verifyIsAdmin(req, supabaseAdmin);
     const isAdmin = authCheck.authorized;
 
-    const response = await fetch(`${supabaseUrl}/rest/v1/parametros_sistema?select=*&limit=1`, {
-      headers: {
-        'apikey': serviceKey,
-        'Authorization': `Bearer ${serviceKey}`
-      }
-    });
+    const { data: rows, error: getErr } = await supabaseAdmin
+      .from('parametros_sistema')
+      .select('*')
+      .limit(1);
 
-    if (response.ok) {
-      const rows = await response.json();
-      if (Array.isArray(rows) && rows.length > 0) {
-        const item = rows[0];
+    if (!getErr && Array.isArray(rows) && rows.length > 0) {
+      const item = rows[0];
 
         // Resposta sanitizada padrão (Pública / Segura)
         const publicResponse = {
@@ -187,9 +174,8 @@ export default async function handler(req, res) {
           });
         }
 
-        // Para chamadas públicas ou clientes não administradores: NUNCA expõe token nem recaptchaSecretKey
-        return res.status(200).json(publicResponse);
-      }
+      // Para chamadas públicas ou clientes não administradores: NUNCA expõe token nem recaptchaSecretKey
+      return res.status(200).json(publicResponse);
     }
 
     return res.status(200).json({

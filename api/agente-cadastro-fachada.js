@@ -7,6 +7,58 @@ function escapeString(str) {
   return String(str).trim();
 }
 
+// Valida URL pública para prevenir SSRF antes de realizar fetch no servidor
+function isSafePublicImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return false;
+
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('::ffff:')
+  ) {
+    return false;
+  }
+
+  // Bloqueia IPs IPv4 privados, loopback e link-local (10.x, 172.16-31.x, 192.168.x, 169.254.x, 127.x, 0.x)
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [, a, b, c, d] = ipv4Match.map(Number);
+    if ([a, b, c, d].some((n) => n < 0 || n > 255)) return false;
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 // Limpa telefone deixando apenas dígitos
 function cleanPhoneDigits(phone) {
   if (!phone) return '';
@@ -117,6 +169,13 @@ export default async function handler(req, res) {
       return res.status(400).json({
         success: false,
         error: 'É necessário enviar a foto da fachada (imagem_url ou imagem_base64).'
+      });
+    }
+
+    if (imagem_url && !isSafePublicImageUrl(imagem_url)) {
+      return res.status(400).json({
+        success: false,
+        error: 'URL de imagem inválida ou não permitida.'
       });
     }
 

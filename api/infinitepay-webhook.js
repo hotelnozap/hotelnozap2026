@@ -58,17 +58,39 @@ export default async function handler(req, res) {
     // 1. Se order_nsu foi informado, tenta localizar reserva ou plano
     if (order_nsu) {
       const cleanNsu = String(order_nsu).replace(/^RES-?/i, '').trim();
+      const safeNsu = cleanNsu.replace(/[^a-zA-Z0-9_-]/g, '');
+
+      if (!safeNsu) {
+        return res.status(200).json({ success: true, message: 'order_nsu inválido' });
+      }
+
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeNsu);
+      const filterExpr = isUuid || /^\d+$/.test(safeNsu)
+        ? `id.eq.${safeNsu},codigo_reserva.ilike.%${safeNsu}%`
+        : `codigo_reserva.ilike.%${safeNsu}%`;
 
       // Busca na tabela reservas por id ou codigo_reserva
       const { data: reserva, error: resErr } = await supabaseAdmin
         .from('reservas')
         .select('*')
-        .or(`id.eq.${cleanNsu},codigo_reserva.ilike.%${cleanNsu}%`)
+        .or(filterExpr)
         .limit(1)
         .maybeSingle();
 
       if (reserva && !resErr) {
-        console.log(`[InfinitePay-Webhook] Baixa na reserva ${reserva.id} (${reserva.codigo_reserva || cleanNsu})`);
+        const nsuRef = String(transaction_nsu || invoice_slug || '').trim();
+        const obsAtual = String(reserva.observacoes || '');
+        const alreadyHasNsu = nsuRef ? obsAtual.includes(`NSU=${nsuRef}`) : false;
+        const alreadyPaidByWebhook =
+          String(reserva.status_pagamento || '').toLowerCase() === 'pago' &&
+          obsAtual.includes('[PIX InfinitePay Aprovado]');
+
+        if (alreadyHasNsu || alreadyPaidByWebhook) {
+          console.log(`[InfinitePay-Webhook] Reserva ${reserva.id} já processada anteriormente (NSU=${nsuRef || 'N/A'}). Ignorando reenvio.`);
+          return res.status(200).json({ success: true, message: null });
+        }
+
+        console.log(`[InfinitePay-Webhook] Baixa na reserva ${reserva.id} (${reserva.codigo_reserva || safeNsu})`);
 
         // Atualiza status da reserva para confirmada e pagamento quitado
         await supabaseAdmin

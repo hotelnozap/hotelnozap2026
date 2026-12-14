@@ -146,7 +146,7 @@ const PageLoadingFallback: React.FC = () => (
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="w-full min-h-[400px] flex flex-col items-center justify-center p-8 text-center animate-in fade-in duration-200">
-    <div className="w-10 h-10 rounded-full border-3 border-emerald-500/20 border-t-emerald-500 animate-spin mb-3" />
+    <div className="w-10 h-10 rounded-full border-[3px] border-emerald-500/20 border-t-emerald-500 animate-spin mb-3" />
     <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Carregando painel...</span>
   </div>
 );
@@ -5334,6 +5334,34 @@ export const App: React.FC = () => {
                 setActiveTab('tipos-usuarios');
               }}
             />
+          )}
+          {(
+            ((activeTab === 'config' || activeTab === 'config-hotel' || activeTab === 'usuarios' || activeTab === 'cadastro-usuario') && isGerente) ||
+            (activeTab === 'mapa' && !isHotelUser) ||
+            (activeTab === 'lavanderia' && !canAccessLavanderia) ||
+            ((activeTab === 'config-mercado-pago' || activeTab === 'config-infinitepay') && !isMasterAdmin && (!isHotelUser || isGerente)) ||
+            ((activeTab === 'admin-dashboard' || activeTab === 'parceiros' || activeTab === 'cadastro-parceiro' || activeTab === 'planos' || activeTab === 'cadastro-plano' || activeTab === 'creditos-saas' || activeTab === 'admin-conexoes' || activeTab === 'disparador-google' || activeTab === 'radar-cliques' || activeTab === 'super-agente-vendedor' || activeTab === 'admin-financeiro' || activeTab === 'admin-config' || activeTab === 'logs-sistema') && !isMasterAdmin)
+          ) && (
+            <div className="p-8 flex items-center justify-center min-h-[50vh]">
+              <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto">
+                  <span className="material-symbols-outlined text-3xl">lock</span>
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-[#0b1c30]">Acesso restrito</h2>
+                  <p className="text-xs text-[#45464d] mt-1 leading-relaxed">
+                    Seu perfil atual não possui permissão para visualizar este módulo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(isMasterAdmin ? 'admin-dashboard' : 'dashboard')}
+                  className="px-5 py-2.5 bg-[#006c49] hover:bg-[#005236] text-white font-bold rounded-xl text-xs cursor-pointer transition-colors"
+                >
+                  Voltar ao Painel
+                </button>
+              </div>
+            </div>
           )}
           {activeTab !== 'dashboard' && activeTab !== 'admin-dashboard' && activeTab !== 'admin-conexoes' && activeTab !== 'disparador-google' && activeTab !== 'radar-cliques' && activeTab !== 'super-agente-vendedor' && activeTab !== 'admin-notificacoes' && activeTab !== 'hotel-notificacoes' && activeTab !== 'admin-financeiro' && activeTab !== 'admin-config' && activeTab !== 'logs-sistema' && activeTab !== 'mapa' && activeTab !== 'governanca' && activeTab !== 'lavanderia' && activeTab !== 'cadastro-quarto' && activeTab !== 'destaques-quarto' && activeTab !== 'itens-quartos' && activeTab !== 'cadastro-item' && activeTab !== 'categorias-quartos' && activeTab !== 'cadastro-categoria' && activeTab !== 'hospedes' && activeTab !== 'cadastro-hospede' && activeTab !== 'cupons' && activeTab !== 'cadastro-cupom' && activeTab !== 'cadastro-hoteis' && activeTab !== 'cadastro-novo-hotel' && activeTab !== 'categorias-hoteis' && activeTab !== 'cadastro-categoria-hotel' && activeTab !== 'status-quartos' && activeTab !== 'produto' && activeTab !== 'produto-categorias' && activeTab !== 'produto-estoque' && activeTab !== 'pedidos-cardapio' && activeTab !== 'cadastro-movimentacao-estoque' && activeTab !== 'cadastro-produto' && activeTab !== 'cadastro-categoria-produto' && activeTab !== 'reservas' && activeTab !== 'cadastro-reserva' && activeTab !== 'tipos-quartos' && activeTab !== 'cadastro-tipo-quarto' && activeTab !== 'caixa' && activeTab !== 'controle-caixa' && activeTab !== 'contas-pagar' && activeTab !== 'categorias-contas-pagar' && activeTab !== 'cadastro-categoria-conta-pagar' && activeTab !== 'cadastro-conta-pagar' && activeTab !== 'contas-receber' && activeTab !== 'categorias-contas-receber' && activeTab !== 'cadastro-categoria-conta-receber' && activeTab !== 'cadastro-conta-receber' && activeTab !== 'conexao' && activeTab !== 'conexoes-whatsapp' && activeTab !== 'parceiros' && activeTab !== 'cadastro-parceiro' && activeTab !== 'config-mercado-pago' && activeTab !== 'config-infinitepay' && activeTab !== 'config' && activeTab !== 'config-hotel' && activeTab !== 'planos' && activeTab !== 'cadastro-plano' && activeTab !== 'creditos-saas' && activeTab !== 'relatorios' && activeTab !== 'tutoriais' && activeTab !== 'perfil' && activeTab !== 'minhaconta' && activeTab !== 'usuarios' && activeTab !== 'cadastro-usuario' && activeTab !== 'tipos-usuarios' && activeTab !== 'cadastro-tipo-usuario' && (
             <div className="p-8 text-center text-[#45464d]">

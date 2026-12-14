@@ -35,7 +35,7 @@ export const PaginaInstitucional: React.FC<PaginaInstitucionalProps> = ({ tipo }
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col selection:bg-emerald-500 selection:text-white">
       {/* HEADER INSTITUCIONAL */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2">
+        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 h-16 sm:h-[4.5rem] flex items-center justify-between gap-2">
           <a href="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
             <ZapHotelLogo size={36} className="group-hover:scale-105 transition-transform shrink-0" />
             <div className="flex flex-col">

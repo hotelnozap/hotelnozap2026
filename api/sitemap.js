@@ -1,5 +1,14 @@
 import { getSupabaseAdmin } from './_supabase.js';
 
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 function slugify(text) {
   return String(text || '')
     .toLowerCase()
@@ -124,10 +133,10 @@ export default async function handler(req, res) {
 ${allRoutes
   .map(
     r => `  <url>
-    <loc>${r.loc}</loc>
-    <lastmod>${r.lastmod || nowIso}</lastmod>
-    <changefreq>${r.changefreq || 'weekly'}</changefreq>
-    <priority>${r.priority || '0.7'}</priority>
+    <loc>${escapeXml(r.loc)}</loc>
+    <lastmod>${escapeXml(r.lastmod || nowIso)}</lastmod>
+    <changefreq>${escapeXml(r.changefreq || 'weekly')}</changefreq>
+    <priority>${escapeXml(r.priority || '0.7')}</priority>
   </url>`
   )
   .join('\n')}

@@ -131,12 +131,32 @@ export default async function handler(req, res) {
         console.warn('[MP-WEBHOOK] Aviso ao buscar dados do hotel:', getHotelErr);
       }
 
+      // Idempotência: evita aplicar dias/créditos duplicados se o mesmo paymentId já foi processado
+      const existingCredits = extractExistingCredits(currentHotel?.observacoes);
+      const paymentIdStr = String(paymentId);
+      const obsStr = String(currentHotel?.observacoes || '');
+      const alreadyProcessed =
+        (existingCredits?.paymentId && String(existingCredits.paymentId) === paymentIdStr) ||
+        obsStr.includes(`(ID: ${paymentIdStr})`) ||
+        obsStr.includes(`"paymentId":"${paymentIdStr}"`);
+
+      if (alreadyProcessed) {
+        console.log(`[MP-WEBHOOK] Pagamento ${paymentIdStr} já processado anteriormente para hotel ${hotelId}. Ignorando reenvio.`);
+        return res.status(200).json({
+          received: true,
+          alreadyProcessed: true,
+          paymentId,
+          status,
+          mpValor,
+          hotelId
+        });
+      }
+
       // 2. Determina o plano e cálculo de dias com bônus
       const planDetails = parsePlanDays(description || currentHotel?.plano, mpValor);
       const resolvedPlanoNome = currentHotel?.plano || planDetails.nomePadrao;
 
       // 3. Calcula prorrogação cumulativa de validade
-      const existingCredits = extractExistingCredits(currentHotel?.observacoes);
       let baseTime = Date.now();
 
       if (existingCredits && existingCredits.expiracao) {
