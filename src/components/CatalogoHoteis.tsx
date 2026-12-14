@@ -8,6 +8,7 @@ import { ZapHotelLogo } from './ZapHotelLogo';
 import { FALLBACK_HOTEIS_PRELOAD } from '../data/fallbackHoteisPreload';
 import { locationService, UserLocation } from '../services/locationService';
 import { getSafeHotelImageUrl, getHotelFallbackImage, isGoogleExpiredUrl } from '../utils/hotelImageHelper';
+import { DownloadAppModal } from './DownloadAppModal';
 
 export interface PublicHotel {
   id: string;
@@ -2472,6 +2473,8 @@ const CatalogoHoteisComponent: React.FC<CatalogoHoteisProps> = ({ onNavigateToLo
           <span>{shareToast}</span>
         </div>
       )}
+
+      <DownloadAppModal />
 
     </div>
   );
