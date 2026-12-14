@@ -1,14 +1,13 @@
 /**
  * src/services/paymentGatewayService.ts
- * Gerenciador centralizado de seleção e alternância do Gateway de Checkout Padrão
- * (InfinitePay vs Mercado Pago).
+ * Gerenciador centralizado do Gateway de Checkout Padrão (Mercado Pago).
  */
 
 import { hotelConfigService, HotelConfigData } from './supabaseService';
 import { systemLogsService } from './systemLogsService';
 import { supabase } from '../lib/supabase';
 
-export type GatewayPadrao = 'infinitepay' | 'mercadopago';
+export type GatewayPadrao = 'mercadopago';
 
 export interface GatewayOption {
   id: GatewayPadrao;
@@ -22,65 +21,19 @@ export interface GatewayOption {
 
 export const GATEWAY_OPTIONS: GatewayOption[] = [
   {
-    id: 'infinitepay',
-    nome: 'InfinitePay',
-    descricao: 'Checkout Integrado com Pix Instantâneo sem taxa de intermediação (Taxa Zero 0%) e cartão de crédito até 12x.',
-    taxaPix: '0% de Taxa no Pix',
-    badge: '⚡ Recomendado (Taxa 0%)',
-    icon: 'bolt',
-    cor: 'emerald'
-  },
-  {
     id: 'mercadopago',
     nome: 'Mercado Pago',
-    descricao: 'Gateway tradicional com Pix, Cartão de Crédito e Saldo na Conta Mercado Pago.',
+    descricao: 'Gateway oficial com Pix, Cartão de Crédito e Saldo na Conta Mercado Pago.',
     taxaPix: '0,99% a 1,99% por Pix',
-    badge: 'Tradicional',
+    badge: 'Oficial',
     icon: 'payments',
     cor: 'sky'
   }
 ];
 
 export const paymentGatewayService = {
-  getDefaultGateway(hotelId?: string): GatewayPadrao {
-    try {
-      const storageKey = hotelId 
-        ? `hotelnozap_gateway_padrao_${hotelId}` 
-        : 'hotelnozap_gateway_padrao_master';
-
-      const stored = localStorage.getItem(storageKey);
-      if (stored === 'infinitepay' || stored === 'mercadopago') {
-        return stored;
-      }
-
-      // Verifica configuração salva do hotel
-      if (hotelId) {
-        const hotelCfg = localStorage.getItem(`hotelnozap_config_hotel_${hotelId}`);
-        if (hotelCfg) {
-          const parsed = JSON.parse(hotelCfg);
-          if (parsed.checkoutPadrao === 'infinitepay' || parsed.checkoutPadrao === 'mercadopago') {
-            return parsed.checkoutPadrao;
-          }
-        }
-      }
-
-      // Verifica parâmetros globais do sistema
-      const params = localStorage.getItem('hotelnozap_parametros_sistema');
-      if (params) {
-        const parsed = JSON.parse(params);
-        if (parsed.gatewayProvider === 'infinitepay' || parsed.gateway_padrao === 'infinitepay') {
-          return 'infinitepay';
-        }
-        if (parsed.gatewayProvider === 'mercadopago' || parsed.gateway_padrao === 'mercadopago') {
-          return 'mercadopago';
-        }
-      }
-    } catch (e) {
-      console.warn('Aviso ao consultar gateway padrão:', e);
-    }
-
-    // Padrão: InfinitePay (Taxa Zero 0%)
-    return 'infinitepay';
+  getDefaultGateway(_hotelId?: string): GatewayPadrao {
+    return 'mercadopago';
   },
 
   async setDefaultGateway(
@@ -132,7 +85,7 @@ export const paymentGatewayService = {
       } catch {}
 
       // Registra evento de auditoria no log do sistema
-      const gatewayNome = gateway === 'infinitepay' ? 'InfinitePay (Taxa Zero)' : 'Mercado Pago';
+      const gatewayNome = 'Mercado Pago';
       await systemLogsService.addLog({
         level: 'success',
         module: 'financeiro',
