@@ -41,9 +41,15 @@ export const CadastroParceiro: React.FC<CadastroParceiroProps> = ({
   // Section 2: Identificação
   const [tipoPessoa, setTipoPessoa] = useState<'fisica' | 'juridica'>(initialTipoPessoa);
   const [name, setName] = useState(partnerToEdit?.name || '');
+  const isHotelNoZapInitial = Boolean(
+    (partnerToEdit?.name || '').toLowerCase().includes('hotel no zap') ||
+    (partnerToEdit?.name || '').toLowerCase().includes('hotelnozap') ||
+    (partnerToEdit?.coupon || '').toUpperCase() === 'HOTELNOZAP' ||
+    partnerToEdit?.id === 'HOTELNOZAP'
+  );
   // Detecta se a categoria salva não é uma das pré-definidas (ou seja, é "Outro")
   const predefinedCategories = ['Consultor Hoteleiro', 'Influencer Hoteleiro', 'Consultoria de Expansão', 'Agência de Marketing Turístico', 'Associação Comercial / Rede Hoteleira', 'Criadores de Conteúdo'];
-  const savedCategory = partnerToEdit?.category || 'Consultor Hoteleiro';
+  const savedCategory = isHotelNoZapInitial ? 'Gerente Geral' : (partnerToEdit?.category || 'Consultor Hoteleiro');
   const isOtherCategory = savedCategory !== '' && !predefinedCategories.includes(savedCategory);
   const [category, setCategory] = useState(isOtherCategory ? 'Outro' : savedCategory);
   const [otherCategory, setOtherCategory] = useState(isOtherCategory ? savedCategory : '');
@@ -63,12 +69,6 @@ export const CadastroParceiro: React.FC<CadastroParceiroProps> = ({
     if (isNaN(num)) return '10';
     return String(num);
   };
-  const isHotelNoZapInitial = Boolean(
-    (partnerToEdit?.name || '').toLowerCase().includes('hotel no zap') ||
-    (partnerToEdit?.name || '').toLowerCase().includes('hotelnozap') ||
-    (partnerToEdit?.coupon || '').toUpperCase() === 'HOTELNOZAP' ||
-    partnerToEdit?.id === 'HOTELNOZAP'
-  );
   const [commissionRate, setCommissionRate] = useState(
     isHotelNoZapInitial ? '0' : parseCommissionRate(partnerToEdit?.commission, partnerToEdit?.taxa_comissao)
   );
@@ -235,7 +235,7 @@ export const CadastroParceiro: React.FC<CadastroParceiroProps> = ({
 
     const payloadPartner: Partial<Partner> = {
       name,
-      category: finalCategory,
+      category: isHotelNoZapOfficial ? 'Gerente Geral' : finalCategory,
       document,
       phone,
       email: finalAccessEmail,

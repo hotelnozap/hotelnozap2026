@@ -2387,7 +2387,7 @@ export const parceirosService = {
         return {
           id: p.id,
           name: p.nome || p.name || 'Parceiro',
-          category: p.categoria || p.category || 'Consultor Hoteleiro',
+          category: isHotelNoZap ? 'Gerente Geral' : (p.categoria || p.category || 'Consultor Hoteleiro'),
           location: p.cidade_uf || p.location || 'Brasil',
           initials: (p.nome || p.name || 'PA').substring(0, 2).toUpperCase(),
           avatarColor: p.avatar_color || p.avatarColor || 'emerald',
@@ -2759,6 +2759,7 @@ export const parceirosService = {
                            (parceiro.coupon || '').toUpperCase() === 'HOTELNOZAP';
       if (isHotelNoZap) {
         payload.taxa_comissao = 0;
+        payload.categoria = 'Gerente Geral';
       } else if (parceiro.taxa_comissao !== undefined && parceiro.taxa_comissao !== null) {
         payload.taxa_comissao = Number(parceiro.taxa_comissao);
       } else if (parceiro.commission !== undefined && parceiro.commission !== null) {

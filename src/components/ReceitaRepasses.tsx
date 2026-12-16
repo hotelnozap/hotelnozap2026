@@ -164,7 +164,7 @@ export const ReceitaRepasses: React.FC<ReceitaRepassesProps> = ({
             id: `REP-${p.id.substring(0, 8).toUpperCase()}`,
             parceiroId: p.id,
             parceiroNome: p.name,
-            parceiroCategoria: p.category || 'Consultor Hoteleiro',
+            parceiroCategoria: isHotelNoZap ? 'Gerente Geral' : (p.category || 'Consultor Hoteleiro'),
             parceiroNivel: nivel,
             avatarColor: p.avatarColor || 'emerald',
             iniciais: p.initials || p.name.substring(0, 2).toUpperCase(),
