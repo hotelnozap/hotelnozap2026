@@ -15,6 +15,7 @@
 
 ## Feedback
 - [feedback] Só fazer deploy/push quando expressamente solicitado/autorizado pelo usuário → feedback-history.md
+- [feedback] Sempre informar explicitamente ao usuário se o deploy foi realizado ou não → feedback-history.md
 
 ## User Preferences
 - [preference] Nome do usuário: Everaldo → user-preferences.md

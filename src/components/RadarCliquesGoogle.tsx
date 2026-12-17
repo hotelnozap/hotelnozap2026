@@ -79,7 +79,7 @@ export const RadarCliquesGoogle: React.FC<RadarCliquesGoogleProps> = () => {
           <div>
             <div className="flex items-center gap-2">
               <h4 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
-                Radar de Reservas • Hotéis do Google
+                Radar de Cliques
               </h4>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wider">
                 Ao Vivo

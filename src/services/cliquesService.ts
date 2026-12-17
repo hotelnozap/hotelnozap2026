@@ -164,7 +164,9 @@ export const cliquesService = {
       }
     });
 
-    const rankingHoteis = Array.from(mapaHoteis.values()).sort((a, b) => b.total_cliques - a.total_cliques);
+    const rankingHoteis = Array.from(mapaHoteis.values()).sort(
+      (a, b) => new Date(b.ultimo_clique).getTime() - new Date(a.ultimo_clique).getTime()
+    );
 
     return {
       totalCliques: todos.length,
