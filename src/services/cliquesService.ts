@@ -192,9 +192,9 @@ Passei para avisar que registramos ${qtd} no nosso portal buscando o WhatsApp do
 
 Como criamos uma página oficial para o seu hotel no portal, a demanda já está chegando direta para vocês.
 
-Se quiser, posso ativar a Inteligência Artificial e a Gestão de Reservas no seu WhatsApp gratuitamente para você não perder essas vendas diretas sem pagar comissão.
+Se quiser, posso ativar nossa plataforma de Gestão com Inteligência Artificial, o seu único trabalho vai ser configurar os quartos e equipes.
 
-Você pode dar uma olhada e ativar por aqui:
+Você pode dar uma olhada e ativar por aqui Grátis por 2 meses:
 🔗 https://lp.hotelnozap.com.br`;
 
     return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(texto)}`;
